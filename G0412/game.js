@@ -52,12 +52,14 @@
     },
   };
 
-  // ---- 5 Handcrafted Single-Screen Stages ----
+  // ---- 7 Handcrafted Single-Screen Stages ----
   const STAGES = [
     {
       name: 'Surface Drift',
       brineY: null,
       brineDensity: 1.0,
+      pressureChallenge: false,
+      depthZones: null,
       parTime: 18,
       airLimit: null, // Unlimited air on guided beginner stage
       guided: true,
@@ -71,6 +73,7 @@
       ],
       vents: [],
       gates: [],
+      platforms: [],
       switches: [],
       docks: [
         { type: 'amber', x: 1020, y: 500, w: 124, h: 106 },
@@ -84,6 +87,8 @@
       name: 'Floodgate Circuit',
       brineY: null,
       brineDensity: 1.0,
+      pressureChallenge: false,
+      depthZones: null,
       parTime: 30,
       airLimit: 65, // Strict buoyancy resource limit!
       guided: false,
@@ -102,6 +107,7 @@
       gates: [
         { id: 'gateA', mode: 'switch', x: 540, y: 318, closedY: 318, openY: 172, w: 38, h: 144, open: false, openProgress: 0 },
       ],
+      platforms: [],
       switches: [
         { id: 'swGate', x: 700, y: 585, r: 28, color: '#f5b942', label: 'GATE A', action: 'openGate', targetId: 'gateA', pressed: false },
         { id: 'swGeyser', x: 195, y: 390, r: 28, color: '#2dd4bf', label: 'GEYSER', action: 'boostFlow', targetId: 'geyserB', boostCurrentIdx: 0, boostVx: 175, pressed: false },
@@ -118,6 +124,8 @@
       name: 'Twin Ballast',
       brineY: null,
       brineDensity: 1.0,
+      pressureChallenge: false,
+      depthZones: null,
       parTime: 36,
       airLimit: 180,
       guided: false,
@@ -134,6 +142,7 @@
         { x: 392, y: 648, w: 66, topY: 185, power: 540, active: true },
       ],
       gates: [],
+      platforms: [],
       switches: [],
       docks: [
         { type: 'cobalt', x: 1020, y: 224, w: 122, h: 102 },
@@ -146,67 +155,164 @@
       tip: 'Click a pod or press Tab to switch. Match each pod to its glowing dock.',
     },
     {
-      name: 'Brine Basin',
-      brineY: 435,
-      brineDensity: 1.38,
-      parTime: 28,
-      airLimit: 120,
+      name: 'Abyssal Pressure',
+      brineY: 470,
+      brineDensity: 1.42,
+      pressureChallenge: true,
+      depthZones: [
+        { name: 'SHALLOWS', y1: WATER_Y, y2: 300, density: 1.00, atm: 1.2, tint: 'rgba(64, 232, 245, 0.04)', danger: false },
+        { name: 'THERMOCLINE', y1: 300, y2: 470, density: 1.16, atm: 2.4, tint: 'rgba(56, 138, 224, 0.12)', danger: false },
+        { name: 'HIGH PRESSURE', y1: 470, y2: FLOOR_Y, density: 1.42, atm: 3.9, tint: 'rgba(224, 96, 68, 0.14)', danger: true },
+      ],
+      parTime: 30,
+      airLimit: 125,
       guided: false,
       currents: [
-        { y1: WATER_Y, y2: 300, vx: -72, vy: 0 },
-        { y1: 310, y2: 472, vx: 148, vy: 0 },
-        { y1: 475, y2: FLOOR_Y, vx: 125, vy: 0 },
+        { y1: WATER_Y, y2: 295, vx: 115, vy: 0 },
+        { y1: 305, y2: 468, vx: 148, vy: 0 },
+        { y1: 472, y2: FLOOR_Y, vx: 132, vy: 0 },
       ],
       obstacles: [
-        { x: 375, y: WATER_Y - 12, w: 80, h: 282, moss: false },
-        { x: 675, y: 498, w: 96, h: 152, moss: true },
-        { x: 865, y: WATER_Y - 12, w: 72, h: 235, moss: false },
+        { x: 375, y: WATER_Y - 12, w: 80, h: 270, moss: false },
+        { x: 675, y: 505, w: 96, h: 145, moss: true },
+        { x: 865, y: WATER_Y - 12, w: 72, h: 255, moss: false },
       ],
       vents: [],
       gates: [],
+      platforms: [],
       switches: [],
       docks: [
-        { type: 'pearl', x: 1038, y: 575, w: 126, h: 106 },
+        { type: 'pearl', x: 1038, y: 562, w: 126, h: 106 },
       ],
       pods: [
-        { type: 'pearl', x: 135, y: 380, r: 26, density: 1.18 },
+        { type: 'pearl', x: 135, y: 220, r: 26, density: 0.94 },
       ],
-      tip: 'Dense brine (1.38×) lifts pods higher — flood ballast past 1.40 to dive deep!',
+      tip: '3 depth zones! Deep pressure compresses air — dive briskly into the dock before hull stress peaks.',
     },
     {
-      name: 'Harbor Lock',
-      brineY: 505,
-      brineDensity: 1.34,
-      parTime: 52,
-      airLimit: 240,
+      name: 'Moving Locks',
+      brineY: null,
+      brineDensity: 1.0,
+      pressureChallenge: false,
+      depthZones: null,
+      parTime: 36,
+      airLimit: 135,
       guided: false,
       currents: [
-        { y1: WATER_Y, y2: 285, vx: 148, vy: 0 },
-        { y1: 295, y2: 495, vx: 112, vy: 0 },
-        { y1: 505, y2: FLOOR_Y, vx: 130, vy: 0 },
+        { y1: WATER_Y, y2: 278, vx: 155, vy: 0 },
+        { y1: 310, y2: 452, vx: -108, vy: 0 },
+        { y1: 486, y2: FLOOR_Y, vx: 138, vy: 0 },
       ],
       obstacles: [
-        { x: 895, y: 274, w: 281, h: 28, moss: true },
-        { x: 895, y: 462, w: 281, h: 28, moss: true },
+        { x: 895, y: 278, w: 281, h: 32, moss: true },
       ],
-      vents: [
-        { x: 350, y: 648, w: 68, topY: 180, power: 560, active: true },
-      ],
+      vents: [],
       gates: [
-        { mode: 'oscillate', x: 560, w: 36, h: 168, minY: WATER_Y + 4, maxY: FLOOR_Y - 172, speed: 0.92, phase: 0 },
+        { mode: 'oscillate', x: 830, w: 34, h: 162, minY: WATER_Y + 4, maxY: FLOOR_Y - 166, speed: 1.08, phase: 0.6 },
+      ],
+      platforms: [
+        { axis: 'x', x: 140, y: 452, w: 320, h: 30, minPos: 95, maxPos: 485, speed: 1.05, phase: 0 },
+        { axis: 'x', x: 420, y: 278, w: 320, h: 30, minPos: 170, maxPos: 500, speed: 1.18, phase: Math.PI },
       ],
       switches: [],
       docks: [
-        { type: 'amber', x: 1035, y: 212, w: 118, h: 98 },
-        { type: 'cobalt', x: 1035, y: 380, w: 118, h: 98 },
-        { type: 'coral', x: 1035, y: 566, w: 118, h: 98 },
+        { type: 'cobalt', x: 1035, y: 212, w: 120, h: 100 },
       ],
       pods: [
-        { type: 'amber', x: 120, y: 225, r: 25, density: 0.72 },
-        { type: 'cobalt', x: 140, y: 425, r: 25, density: 1.02 },
-        { type: 'coral', x: 165, y: 585, r: 25, density: 1.46 },
+        { type: 'cobalt', x: 135, y: 580, r: 26, density: 1.24 },
       ],
-      tip: 'Three pods, three buoyancy regimes. Watch the moving lock gate!',
+      tip: 'Time your buoyancy rises through the sliding platforms and oscillating lock gate!',
+    },
+    {
+      name: 'Reef Relay',
+      brineY: null,
+      brineDensity: 1.0,
+      pressureChallenge: false,
+      depthZones: null,
+      parTime: 48,
+      airLimit: 155,
+      guided: false,
+      currents: [
+        { y1: WATER_Y, y2: 285, vx: 132, vy: 0 },
+        { y1: 295, y2: 455, vx: 105, vy: 0 },
+        { y1: 485, y2: FLOOR_Y, vx: 142, vy: 0 },
+      ],
+      obstacles: [
+        { x: 410, y: 295, w: 80, h: 225, moss: true },
+        { x: 685, y: WATER_Y - 12, w: 70, h: 170, moss: false },
+        { x: 910, y: 295, w: 266, h: 30, moss: true },
+      ],
+      vents: [
+        { id: 'relayLift', x: 790, y: 648, w: 68, topY: 195, power: 575, active: false },
+      ],
+      gates: [
+        { id: 'relayGate', mode: 'switch', x: 865, y: 130, closedY: 130, openY: -20, w: 34, h: 165, open: false, openProgress: 0 },
+      ],
+      platforms: [
+        { axis: 'x', x: 520, y: 455, w: 195, h: 28, minPos: 495, maxPos: 655, speed: 0.95, phase: 0.8 },
+      ],
+      switches: [
+        { id: 'swRelayGate', x: 600, y: 585, r: 27, color: '#f5b942', label: 'TOP GATE', action: 'openGate', targetId: 'relayGate', pressed: false },
+        { id: 'swRelayLift', x: 605, y: 365, r: 27, color: '#2dd4bf', label: 'LIFT VENT', action: 'boostFlow', targetId: 'relayLift', boostCurrentIdx: 2, boostVx: 172, pressed: false },
+      ],
+      docks: [
+        { type: 'amber', x: 1038, y: 224, w: 120, h: 100 },
+        { type: 'coral', x: 1038, y: 575, w: 120, h: 100 },
+      ],
+      pods: [
+        { type: 'amber', x: 135, y: 215, r: 25, density: 0.78 },
+        { type: 'coral', x: 140, y: 585, r: 25, density: 1.24 },
+      ],
+      tip: 'Coral unlocks Amber’s gate; Amber activates the lift vent! Combine both pods.',
+    },
+    {
+      name: 'Sovereign Trench',
+      brineY: 495,
+      brineDensity: 1.40,
+      pressureChallenge: true,
+      depthZones: [
+        { name: 'SHALLOWS', y1: WATER_Y, y2: 295, density: 1.00, atm: 1.2, tint: 'rgba(64, 232, 245, 0.04)', danger: false },
+        { name: 'THERMOCLINE', y1: 295, y2: 495, density: 1.15, atm: 2.5, tint: 'rgba(56, 138, 224, 0.12)', danger: false },
+        { name: 'TRENCH', y1: 495, y2: FLOOR_Y, density: 1.40, atm: 4.1, tint: 'rgba(224, 96, 68, 0.15)', danger: true },
+      ],
+      parTime: 65,
+      airLimit: 220,
+      guided: false,
+      currents: [
+        { y1: WATER_Y, y2: 280, vx: 145, vy: 0 },
+        { y1: 298, y2: 472, vx: 112, vy: 0 },
+        { y1: 495, y2: FLOOR_Y, vx: 136, vy: 0 },
+      ],
+      obstacles: [
+        { x: 525, y: WATER_Y - 12, w: 62, h: 120, moss: false },
+        { x: 905, y: 274, w: 271, h: 28, moss: true },
+        { x: 905, y: 462, w: 271, h: 28, moss: true },
+      ],
+      vents: [
+        { id: 'finalVent', x: 435, y: 648, w: 66, topY: 185, power: 580, active: false },
+      ],
+      gates: [
+        { id: 'finalLock', mode: 'switch', x: 865, y: 130, closedY: 130, openY: -22, w: 34, h: 144, open: false, openProgress: 0 },
+        { mode: 'oscillate', x: 640, w: 34, h: 162, minY: WATER_Y + 4, maxY: FLOOR_Y - 166, speed: 1.0, phase: 0.4 },
+      ],
+      platforms: [
+        { axis: 'x', x: 460, y: 454, w: 150, h: 26, minPos: 375, maxPos: 545, speed: 0.9, phase: 1.2 },
+      ],
+      switches: [
+        { id: 'swFinalLock', x: 300, y: 388, r: 26, color: '#f5b942', label: 'LOCK', action: 'openGate', targetId: 'finalLock', pressed: false },
+        { id: 'swFinalVent', x: 325, y: 580, r: 26, color: '#2dd4bf', label: 'GEYSER', action: 'boostFlow', targetId: 'finalVent', boostCurrentIdx: 1, boostVx: 148, pressed: false },
+      ],
+      docks: [
+        { type: 'amber', x: 1038, y: 208, w: 118, h: 98 },
+        { type: 'cobalt', x: 1038, y: 382, w: 118, h: 98 },
+        { type: 'pearl', x: 1038, y: 566, w: 118, h: 98 },
+      ],
+      pods: [
+        { type: 'amber', x: 115, y: 210, r: 24, density: 0.72 },
+        { type: 'cobalt', x: 125, y: 390, r: 24, density: 1.08 },
+        { type: 'pearl', x: 145, y: 580, r: 24, density: 1.44 },
+      ],
+      tip: 'Final Challenge! Combine switches, pressure depths, moving platforms & currents.',
     },
   ];
 
@@ -367,6 +473,7 @@
   let currents = [];
   let vents = [];
   let gates = [];
+  let platforms = [];
   let switches = [];
   let floatingTexts = [];
   let particles = [];
@@ -496,12 +603,31 @@
 
   function getLocalWaterDensity(y) {
     const st = STAGES[stageIdx];
+    if (st.depthZones && st.depthZones.length > 0) {
+      for (let i = 0; i < st.depthZones.length; i++) {
+        const z = st.depthZones[i];
+        if (y <= z.y2) {
+          if (i > 0 && y - z.y1 < 22) {
+            const t = clamp((y - z.y1) / 22, 0, 1);
+            return lerp(st.depthZones[i - 1].density, z.density, t);
+          }
+          return z.density;
+        }
+      }
+      return st.depthZones[st.depthZones.length - 1].density;
+    }
     if (st.brineY !== null && y > st.brineY) {
       // Smooth transition across halocline (~24px)
       const t = clamp((y - st.brineY) / 24, 0, 1);
       return lerp(1.0, st.brineDensity, t);
     }
     return 1.0;
+  }
+
+  function getPressureAt(y) {
+    if (y <= WATER_Y) return 1.0;
+    const depthFrac = clamp((y - WATER_Y) / (FLOOR_Y - WATER_Y), 0, 1);
+    return 1.0 + depthFrac * 3.2; // 1.0 atm surface -> 4.2 atm abyss
   }
 
   function getCurrentAt(x, y) {
@@ -755,6 +881,11 @@
       y: g.mode === 'switch' ? g.closedY : (g.minY + g.maxY) * 0.5,
       vy: 0,
     }));
+    platforms = (st.platforms || []).map((pl) => ({
+      ...pl,
+      vx: 0,
+      vy: 0,
+    }));
     switches = (st.switches || []).map((s) => ({ ...s, pressed: false, flash: 0 }));
     docks = st.docks.map((d) => ({
       ...d,
@@ -789,6 +920,8 @@
         valvePulse: 0,
         valveDir: 0,
         hurtCooldown: 0,
+        pressureStress: 0,
+        pressureAtm: 1.0,
         buoyForce: localFluid,
         gravForce: p.density,
         netForce: diff,
@@ -988,7 +1121,7 @@
   }
 
   // ---- Physics Update & Solid Collision Resolution ----
-  function resolveCircleRect(pod, rx, ry, rw, rh, isHardImpact = true, rectVy = 0, allowEffects = true) {
+  function resolveCircleRect(pod, rx, ry, rw, rh, isHardImpact = true, rectVy = 0, allowEffects = true, rectVx = 0) {
     const cx = clamp(pod.x, rx, rx + rw);
     const cy = clamp(pod.y, ry, ry + rh);
     const dx = pod.x - cx;
@@ -1023,8 +1156,8 @@
     pod.x += nx * overlap;
     pod.y += ny * overlap;
 
-    // Account for moving obstacle velocity (e.g. oscillating brass floodgate)
-    const relVx = pod.vx;
+    // Account for moving obstacle/platform velocity
+    const relVx = pod.vx - rectVx;
     const relVy = pod.vy - rectVy;
     const vn = relVx * nx + relVy * ny;
 
@@ -1394,6 +1527,21 @@
       g.vy = (g.y - prevY) / Math.max(0.001, dt);
     }
 
+    // Movable platforms (horizontal or vertical timing carriers)
+    for (const pl of platforms) {
+      const prevX = pl.x;
+      const prevY = pl.y;
+      const mid = (pl.minPos + pl.maxPos) * 0.5;
+      const amp = (pl.maxPos - pl.minPos) * 0.5;
+      if (pl.axis === 'x') {
+        pl.x = mid + Math.sin(elapsed * pl.speed + pl.phase) * amp;
+      } else {
+        pl.y = mid + Math.sin(elapsed * pl.speed + pl.phase) * amp;
+      }
+      pl.vx = (pl.x - prevX) / Math.max(0.001, dt);
+      pl.vy = (pl.y - prevY) / Math.max(0.001, dt);
+    }
+
     // Environment switch flash timers & floating score popups
     for (const sw of switches) {
       if (sw.flash > 0) sw.flash = Math.max(0, sw.flash - dt);
@@ -1532,13 +1680,30 @@
       const fluidDensity = subFrac > 0 ? getLocalWaterDensity(pod.y) : 0.0012;
       pod.localFluid = fluidDensity;
 
+      // Hydrostatic pressure physics (Boyle's Law air compression + high-pressure stress)
+      const atm = subFrac > 0 ? getPressureAt(pod.y) : 1.0;
+      pod.pressureAtm = atm;
+      const pressureComp = st.pressureChallenge ? Math.max(0, (atm - 1.6) * 0.028) : 0;
+      const effDensity = pod.density + pressureComp;
+
+      if (st.pressureChallenge && !pod.docked && atm >= 3.25) {
+        pod.pressureStress = Math.min(1, pod.pressureStress + dt * 0.16);
+        if (pod.pressureStress >= 1) {
+          pod.pressureStress = 0.25;
+          damageHull(pod.x, pod.y);
+          spawnFloatingText(pod.x, pod.y - 34, 'CRUSH DAMAGE!', '#ff8b73');
+        }
+      } else {
+        pod.pressureStress = Math.max(0, pod.pressureStress - dt * 0.34);
+      }
+
       // Archimedes Principle:
       // Downward gravity acceleration = +g
-      // Upward buoyant acceleration   = -g * (fluidDensity * subFrac) / pod.density
-      const buoyRatio = (fluidDensity * subFrac) / pod.density;
+      // Upward buoyant acceleration   = -g * (fluidDensity * subFrac) / effDensity
+      const buoyRatio = (fluidDensity * subFrac) / effDensity;
       const ayBuoy = -GRAVITY * buoyRatio;
       const ayGrav = GRAVITY;
-      pod.gravForce = pod.density; // normalized for visual force arrow
+      pod.gravForce = effDensity; // normalized for visual force arrow
       pod.buoyForce = fluidDensity * subFrac;
       pod.buoyState = classifyBuoyancy(pod);
 
@@ -1608,7 +1773,10 @@
         }
         for (const g of gates) {
           if (g.mode === 'switch' && g.open && g.openProgress > 0.85) continue;
-          resolveCircleRect(pod, g.x, g.y, g.w, g.h, true, g.vy, s === 0);
+          resolveCircleRect(pod, g.x, g.y, g.w, g.h, true, g.vy, s === 0, 0);
+        }
+        for (const pl of platforms) {
+          resolveCircleRect(pod, pl.x, pl.y, pl.w, pl.h, true, pl.vy, s === 0, pl.vx);
         }
       }
 
@@ -1785,7 +1953,10 @@
         }
         for (const g of gates) {
           if (g.mode === 'switch' && g.open && g.openProgress > 0.85) continue;
-          resolveCircleRect(pod, g.x, g.y, g.w, g.h, false, g.vy, false);
+          resolveCircleRect(pod, g.x, g.y, g.w, g.h, false, g.vy, false, 0);
+        }
+        for (const pl of platforms) {
+          resolveCircleRect(pod, pl.x, pl.y, pl.w, pl.h, false, pl.vy, false, pl.vx);
         }
       }
     }
@@ -1869,6 +2040,7 @@
     drawGodRays();
     drawFishSchools();
     drawCurrentLayers();
+    drawDepthZones();
     drawBrineLayer();
     drawKelp(0);
     drawCoralClusters();
@@ -1876,6 +2048,7 @@
     drawSwitches();
     drawDocks();
     drawObstacles();
+    drawPlatforms();
     drawGates();
     drawSeabed();
     drawKelp(1);
@@ -2156,6 +2329,102 @@
       ctx.moveTo(m.x, m.y);
       ctx.lineTo(m.x + (c.vx > 0 ? -m.len : m.len), m.y);
       ctx.stroke();
+    }
+  }
+
+  function drawDepthZones() {
+    const st = STAGES[stageIdx];
+    if (!st.depthZones || st.depthZones.length === 0) return;
+
+    ctx.save();
+    for (let i = 0; i < st.depthZones.length; i++) {
+      const z = st.depthZones[i];
+      ctx.fillStyle = z.tint;
+      ctx.fillRect(TANK_LEFT, z.y1, TANK_RIGHT - TANK_LEFT, z.y2 - z.y1);
+
+      if (i > 0) {
+        ctx.strokeStyle = z.danger ? 'rgba(255, 134, 102, 0.5)' : 'rgba(130, 210, 250, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([7, 7]);
+        ctx.beginPath();
+        ctx.moveTo(TANK_LEFT, z.y1);
+        ctx.lineTo(TANK_RIGHT, z.y1);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Subtle depth & pressure ruler badge on left margin
+      const badgeColor = z.danger ? '#ff9d82' : '#bce9fa';
+      const label = `${z.name} · ${z.atm.toFixed(1)} atm`;
+      ctx.fillStyle = 'rgba(7, 24, 36, 0.58)';
+      roundRectPath(ctx, TANK_LEFT + 14, z.y1 + 10, 152, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = badgeColor;
+      ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, TANK_LEFT + 24, z.y1 + 20);
+    }
+
+    // Subtle vertical depth gauge ticks along right edge (0m -> 30m)
+    const rx = TANK_RIGHT - 16;
+    ctx.strokeStyle = 'rgba(204, 240, 250, 0.35)';
+    ctx.fillStyle = 'rgba(204, 240, 250, 0.6)';
+    ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    for (let m = 0; m <= 30; m += 10) {
+      const y = lerp(WATER_Y + 8, FLOOR_Y - 12, m / 30);
+      ctx.beginPath();
+      ctx.moveTo(rx - 8, y);
+      ctx.lineTo(rx, y);
+      ctx.stroke();
+      ctx.fillText(`${m}m`, rx - 11, y);
+    }
+    ctx.restore();
+  }
+
+  function drawPlatforms() {
+    for (const pl of platforms) {
+      // Steel guide rail track
+      ctx.save();
+      ctx.strokeStyle = 'rgba(195, 228, 240, 0.32)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      if (pl.axis === 'x') {
+        const cy = pl.y + pl.h * 0.5;
+        ctx.moveTo(pl.minPos, cy);
+        ctx.lineTo(pl.maxPos + pl.w, cy);
+      } else {
+        const cx = pl.x + pl.w * 0.5;
+        ctx.moveTo(cx, pl.minPos);
+        ctx.lineTo(cx, pl.maxPos + pl.h);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving platform brass-steel carrier slab
+      const pg = ctx.createLinearGradient(pl.x, pl.y, pl.x, pl.y + pl.h);
+      pg.addColorStop(0, '#5a8ea3');
+      pg.addColorStop(0.5, '#345e72');
+      pg.addColorStop(1, '#1d3744');
+      ctx.fillStyle = pg;
+      roundRectPath(ctx, pl.x, pl.y, pl.w, pl.h, 8);
+      ctx.fill();
+
+      // Gold hazard chevron edge & rivets
+      ctx.strokeStyle = '#f5c255';
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, pl.x, pl.y, pl.w, pl.h, 8);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffe194';
+      for (let rx = pl.x + 20; rx < pl.x + pl.w - 14; rx += 46) {
+        ctx.beginPath();
+        ctx.arc(rx, pl.y + pl.h * 0.5, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
   }
 
@@ -3120,6 +3389,28 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(`ρ${p.density.toFixed(2)} · ${tag}`, 0, p.r + 18.5);
+      }
+
+      // Diegetic high-pressure crush stress ring (Levels 4 & 7)
+      if (mode === 'playing' && !p.docked && p.pressureStress > 0.03) {
+        const startA = -Math.PI * 0.5;
+        const endA = startA + Math.PI * 2 * p.pressureStress;
+        ctx.save();
+        ctx.strokeStyle = p.pressureStress > 0.65 ? '#ff5544' : '#ffaa55';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r + 16, startA, endA);
+        ctx.stroke();
+
+        if (p.pressureStress > 0.25) {
+          ctx.fillStyle = p.pressureStress > 0.65 ? '#ff7c6a' : '#ffd285';
+          ctx.font = '800 9.5px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`⚠ ${p.pressureAtm.toFixed(1)} atm`, 0, -p.r - 24);
+        }
+        ctx.restore();
       }
 
       // Diegetic Archimedes Force Vectors (Fb upward vs Fg downward)
