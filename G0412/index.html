@@ -54,6 +54,9 @@
         <button id="btnVectors" class="icon-btn active" type="button" title="Toggle force arrows (V)">
           <span aria-hidden="true">⇅</span> Forces
         </button>
+        <button id="btnControls" class="icon-btn" type="button" title="Show control instructions (H)">
+          <span aria-hidden="true">?</span> Controls
+        </button>
         <button id="btnMute" class="icon-btn" type="button" title="Toggle sound (M)">
           <span id="muteIcon" aria-hidden="true">🔊</span>
         </button>
@@ -77,7 +80,16 @@
       <div id="podSelector" class="pod-selector" aria-label="Select salvage pod"></div>
 
       <div class="ballast-controls">
-        <button id="btnFloat" class="valve-btn float-btn" type="button" title="Pump air in / Float (W or Up)">
+        <div class="move-cluster" role="group" aria-label="Horizontal movement buttons">
+          <button id="btnLeft" class="valve-btn move-btn" type="button" title="Move left (A or Left Arrow)" aria-label="Move left">
+            ◄
+          </button>
+          <button id="btnRight" class="valve-btn move-btn" type="button" title="Move right (D or Right Arrow)" aria-label="Move right">
+            ►
+          </button>
+        </div>
+
+        <button id="btnFloat" class="valve-btn float-btn" type="button" title="Increase buoyancy / Float up (W, Up Arrow, or +)">
           ▲ FLOAT
         </button>
 
@@ -106,22 +118,20 @@
           </div>
         </div>
 
-        <button id="btnNeutral" class="valve-btn neutral-btn" type="button" title="Match local water density (Space)">
+        <button id="btnNeutral" class="valve-btn neutral-btn" type="button" title="Set neutral buoyancy (matches water density)">
           ● NEUTRAL
         </button>
 
-        <button id="btnSink" class="valve-btn sink-btn" type="button" title="Flood ballast / Sink (S or Down)">
+        <button id="btnSink" class="valve-btn sink-btn" type="button" title="Decrease buoyancy / Sink down (S, Down Arrow, or -)">
           ▼ SINK
         </button>
       </div>
 
-      <div class="key-hints">
-        <span><kbd>W</kbd>/<kbd>↑</kbd>/<kbd>+</kbd> Increase Buoyancy</span>
-        <span><kbd>S</kbd>/<kbd>↓</kbd>/<kbd>-</kbd> Decrease Buoyancy</span>
-        <span><kbd>Space</kbd> Neutral</span>
-        <span><kbd>A</kbd>/<kbd>D</kbd> Trim</span>
-        <span><kbd>Tab</kbd> Pod</span>
-        <span><kbd>R</kbd> Reset</span>
+      <div class="key-hints" role="note" aria-label="Control instructions">
+        <span class="hint-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Move &amp; Steer</span>
+        <span class="hint-chip"><kbd>Space</kbd> Cycle Buoyancy (Float / Neutral / Sink)</span>
+        <span class="hint-chip">Buttons / Slider / Wheel: Adjust Buoyancy</span>
+        <span class="hint-chip"><kbd>Tab</kbd> Pod · <kbd>P</kbd> Pause · <kbd>R</kbd> Retry</span>
       </div>
     </section>
 
@@ -156,9 +166,55 @@
           <button id="btnOpenLevels" class="secondary-btn" type="button">
             <span aria-hidden="true">⊞</span> Select Level
           </button>
+          <button id="btnTitleControls" class="secondary-btn" type="button">
+            <span aria-hidden="true">?</span> Controls
+          </button>
         </div>
 
-        <div class="mini-tip">Scroll wheel or drag slider · Hold W/S or ↑/↓ · P to Pause · Click any pod</div>
+        <div class="mini-tip">
+          <strong>WASD</strong> / <strong>Arrow Keys</strong> move &amp; steer · <strong>Space</strong> or buttons adjust buoyancy · <strong>Click</strong> any pod to switch
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls Instructions Overlay -->
+    <div id="controlsOverlay" class="overlay hidden">
+      <div class="overlay-card compact-card">
+        <div class="badge">CONTROL INSTRUCTIONS</div>
+        <h2>How to Pilot Your Pod</h2>
+        <div class="controls-list">
+          <div class="ctrl-row">
+            <span class="ctrl-keys"><kbd>W</kbd>/<kbd>↑</kbd> &amp; <kbd>S</kbd>/<kbd>↓</kbd></span>
+            <span class="ctrl-desc">Increase buoyancy (float up) / decrease (sink)</span>
+          </div>
+          <div class="ctrl-row">
+            <span class="ctrl-keys"><kbd>A</kbd>/<kbd>←</kbd> &amp; <kbd>D</kbd>/<kbd>→</kbd></span>
+            <span class="ctrl-desc">Steer left &amp; right with the stern propeller</span>
+          </div>
+          <div class="ctrl-row">
+            <span class="ctrl-keys"><kbd>Space</kbd></span>
+            <span class="ctrl-desc">Cycle buoyancy: Neutral → Float → Sink</span>
+          </div>
+          <div class="ctrl-row">
+            <span class="ctrl-keys">On-Screen Buttons</span>
+            <span class="ctrl-desc">Use <strong>◄ / ►</strong>, <strong>▲ FLOAT</strong>, <strong>● NEUTRAL</strong>, <strong>▼ SINK</strong> &amp; slider</span>
+          </div>
+          <div class="ctrl-row">
+            <span class="ctrl-keys"><kbd>E</kbd>/<kbd>+</kbd> &amp; <kbd>Q</kbd>/<kbd>-</kbd></span>
+            <span class="ctrl-desc">Alternate keys for float / sink + mouse wheel</span>
+          </div>
+          <div class="ctrl-row">
+            <span class="ctrl-keys"><kbd>Tab</kbd> / <kbd>1</kbd>–<kbd>3</kbd></span>
+            <span class="ctrl-desc">Switch active pod (or click pod directly)</span>
+          </div>
+          <div class="ctrl-row">
+            <span class="ctrl-keys"><kbd>P</kbd>/<kbd>Esc</kbd> · <kbd>R</kbd> · <kbd>V</kbd> · <kbd>M</kbd></span>
+            <span class="ctrl-desc">Pause · Retry · Toggle force arrows · Mute</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btnControlsClose" class="primary-btn" type="button">Got It!</button>
+        </div>
       </div>
     </div>
 

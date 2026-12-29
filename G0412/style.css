@@ -276,7 +276,7 @@ body {
   backdrop-filter: blur(12px);
   box-shadow: 0 12px 32px rgba(2, 10, 16, 0.45);
   z-index: 10;
-  max-width: min(94vw, 820px);
+  max-width: min(96vw, 940px);
   width: fit-content;
 }
 
@@ -336,6 +336,18 @@ body {
   align-items: center;
   gap: 10px;
   flex-wrap: nowrap;
+}
+
+.move-cluster {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.move-btn {
+  padding: 9px 11px;
+  background: linear-gradient(180deg, #2d87b8 0%, #1c587d 100%);
+  border-color: rgba(142, 224, 255, 0.45);
+  min-width: 38px;
 }
 
 .valve-btn {
@@ -515,11 +527,23 @@ body {
 
 .key-hints {
   display: flex;
-  gap: 14px;
-  font-size: 10.5px;
-  color: rgba(206, 236, 245, 0.72);
+  gap: 8px;
+  font-size: 11px;
+  color: #e6f9ff;
   flex-wrap: wrap;
   justify-content: center;
+  padding-top: 2px;
+}
+
+.hint-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(164, 228, 240, 0.22);
+  white-space: nowrap;
 }
 
 kbd {
@@ -527,11 +551,44 @@ kbd {
   padding: 1px 5px;
   margin: 0 1px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.34);
   font-family: inherit;
   font-size: 10px;
+  font-weight: 700;
   color: #fff;
+}
+
+.controls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 6px 0 20px;
+  text-align: left;
+}
+
+.ctrl-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(164, 228, 240, 0.16);
+  font-size: 12px;
+}
+
+.ctrl-keys {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: #ffe28c;
+  white-space: nowrap;
+}
+
+.ctrl-desc {
+  color: #dff5fb;
+  text-align: right;
 }
 
 /* ---------- Overlays ---------- */
@@ -935,12 +992,25 @@ input:focus-visible {
   .ballast-controls {
     flex-wrap: wrap;
     justify-content: center;
+    gap: 6px;
   }
   .density-gauge {
     order: -1;
     width: 100%;
   }
   .key-hints {
-    display: none;
+    font-size: 9.5px;
+    gap: 4px;
+  }
+  .hint-chip {
+    padding: 2px 6px;
+  }
+  .ctrl-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .ctrl-desc {
+    text-align: left;
   }
 }

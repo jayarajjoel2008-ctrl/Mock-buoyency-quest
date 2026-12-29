@@ -422,6 +422,7 @@
   const hud = document.getElementById('hud');
   const controlPanel = document.getElementById('controlPanel');
   const titleOverlay = document.getElementById('titleOverlay');
+  const controlsOverlay = document.getElementById('controlsOverlay');
   const levelSelectOverlay = document.getElementById('levelSelectOverlay');
   const pauseOverlay = document.getElementById('pauseOverlay');
   const clearOverlay = document.getElementById('clearOverlay');
@@ -450,10 +451,13 @@
   const waterDensityVal = document.getElementById('waterDensityVal');
   const adjStatus = document.getElementById('adjStatus');
 
+  const btnLeft = document.getElementById('btnLeft');
+  const btnRight = document.getElementById('btnRight');
   const btnFloat = document.getElementById('btnFloat');
   const btnNeutral = document.getElementById('btnNeutral');
   const btnSink = document.getElementById('btnSink');
   const btnVectors = document.getElementById('btnVectors');
+  const btnControls = document.getElementById('btnControls');
   const btnMute = document.getElementById('btnMute');
   const muteIcon = document.getElementById('muteIcon');
   const btnPause = document.getElementById('btnPause');
@@ -463,6 +467,8 @@
 
   const startBtn = document.getElementById('startBtn');
   const btnOpenLevels = document.getElementById('btnOpenLevels');
+  const btnTitleControls = document.getElementById('btnTitleControls');
+  const btnControlsClose = document.getElementById('btnControlsClose');
   const btnLevelsBack = document.getElementById('btnLevelsBack');
   const pauseTitle = document.getElementById('pauseTitle');
   const pauseObjective = document.getElementById('pauseObjective');
@@ -585,6 +591,7 @@
   // Input state
   const keys = new Set();
   let holdDir = 0; // -1 float (lower density), +1 sink (raise density)
+  let holdTrimDir = 0; // -1 left, +1 right via dedicated on-screen move buttons
   let pointerWorld = { x: 0, y: 0, inside: false };
 
   // ---- Utility Helpers ----
@@ -615,8 +622,8 @@
 
     // Reserve space for HUD & bottom console during active play so the seabed is never obscured
     const playingChrome = mode === 'playing' || mode === 'clear';
-    const topPad = playingChrome ? (cssW < 720 ? 66 : 46) : 0;
-    const bottomPad = playingChrome ? (cssW < 720 ? 132 : 108) : 0;
+    const topPad = playingChrome ? (cssW < 720 ? 70 : 48) : 0;
+    const bottomPad = playingChrome ? (cssW < 720 ? 182 : 124) : 0;
     const availH = Math.max(240, cssH - topPad - bottomPad);
     const scale = Math.min(cssW / WORLD_W, availH / WORLD_H);
     view.scale = scale;
@@ -989,6 +996,7 @@
     outOfAirWarned = false;
     lastResourceReason = '';
     holdDir = 0;
+    holdTrimDir = 0;
     keys.clear();
     hull = maxHull;
     hitFlash = 0;
@@ -1230,14 +1238,43 @@
   }
 
   let levelsReturnMode = 'title';
+  let controlsReturnMode = 'title';
 
   function hideAllOverlays() {
     titleOverlay.classList.add('hidden');
+    controlsOverlay.classList.add('hidden');
     levelSelectOverlay.classList.add('hidden');
     pauseOverlay.classList.add('hidden');
     clearOverlay.classList.add('hidden');
     loseOverlay.classList.add('hidden');
     victoryOverlay.classList.add('hidden');
+  }
+
+  function openControlsModal(fromMode) {
+    Sound.unlock();
+    Sound.click();
+    controlsReturnMode = fromMode || mode;
+    if (mode === 'playing') {
+      mode = 'paused';
+      holdDir = 0;
+      holdTrimDir = 0;
+      keys.clear();
+    }
+    hideAllOverlays();
+    controlsOverlay.classList.remove('hidden');
+  }
+
+  function closeControlsModal() {
+    Sound.click();
+    controlsOverlay.classList.add('hidden');
+    if (controlsReturnMode === 'title') {
+      titleOverlay.classList.remove('hidden');
+    } else if (controlsReturnMode === 'paused') {
+      pauseOverlay.classList.remove('hidden');
+    } else {
+      mode = 'playing';
+      lastFrameTime = performance.now();
+    }
   }
 
   function renderLevelGrid() {
@@ -1287,6 +1324,7 @@
     if (mode === 'playing') {
       mode = 'paused';
       holdDir = 0;
+      holdTrimDir = 0;
       keys.clear();
     }
     hideAllOverlays();
@@ -1312,9 +1350,12 @@
     Sound.click();
     mode = 'paused';
     holdDir = 0;
+    holdTrimDir = 0;
     keys.clear();
     btnFloat.classList.remove('held');
     btnSink.classList.remove('held');
+    btnLeft.classList.remove('held');
+    btnRight.classList.remove('held');
     const st = STAGES[stageIdx];
     pauseTitle.textContent = `Level ${stageIdx + 1} · ${st.name}`;
     pauseObjective.textContent = st.objective;
@@ -1782,6 +1823,67 @@
     syncControlPanel();
   }
 
+  function cycleBuoyancyWithSpace() {
+    const pod = pods[activePodIdx];
+    if (!pod || pod.docked || mode !== 'playing') return;
+
+    const waterRho = clamp(pod.localFluid, MIN_DENSITY, MAX_DENSITY);
+    let targetDensity = waterRho;
+    let label = '● NEUTRAL';
+    let color = '#ffd166';
+    let vDir = 0;
+
+    if (pod.buoyState === 'neutral') {
+      targetDensity = clamp(waterRho - 0.30, MIN_DENSITY, MAX_DENSITY);
+      label = '▲ POSITIVE';
+      color = '#4cf7de';
+      vDir = -1;
+    } else if (pod.buoyState === 'positive') {
+      targetDensity = clamp(waterRho + 0.30, MIN_DENSITY, MAX_DENSITY);
+      label = '▼ NEGATIVE';
+      color = '#ff8e6b';
+      vDir = 1;
+    } else {
+      targetDensity = waterRho;
+      label = '● NEUTRAL';
+      color = '#ffd166';
+      vDir = 0;
+    }
+
+    const allowedDelta = spendAirForDelta(targetDensity - pod.density);
+    if (Math.abs(allowedDelta) <= 0.0005 && Math.abs(targetDensity - pod.density) > 0.005) return;
+
+    pod.density = clamp(pod.density + allowedDelta, MIN_DENSITY, MAX_DENSITY);
+    pod.gravForce = pod.density;
+    pod.buoyState = classifyBuoyancy(pod);
+    pod.valvePulse = 0.35;
+    pod.valveDir = vDir;
+    Sound.bubble(vDir <= 0);
+    spawnFloatingText(pod.x, pod.y - pod.r - 18, `SPACE → ${label}`, color);
+    particles.push({
+      kind: 'ring',
+      x: pod.x,
+      y: pod.y,
+      vx: 0,
+      vy: 0,
+      r: pod.r * 0.85,
+      life: 0.48,
+      maxLife: 0.48,
+      color,
+    });
+    for (let i = 0; i < 6; i++) {
+      spawnBubble(
+        pod.x + (Math.random() - 0.5) * pod.r * 0.8,
+        vDir < 0 ? pod.y + pod.r * 0.7 : pod.y - pod.r * 0.6,
+        (Math.random() - 0.5) * 38,
+        vDir < 0 ? -32 : -62,
+        2.3,
+        color
+      );
+    }
+    syncControlPanel();
+  }
+
   function update(dt) {
     elapsed += dt;
 
@@ -1962,10 +2064,15 @@
       adjustActivePodDensity(inputDir * BALLAST_RATE * dt);
     }
 
-    // Gentle lateral trim thruster on active pod (A/D or Left/Right)
-    let trimInput = 0;
-    if (keys.has('ArrowLeft') || keys.has('KeyA')) trimInput -= 1;
-    if (keys.has('ArrowRight') || keys.has('KeyD')) trimInput += 1;
+    // Gentle lateral trim thruster on active pod (A/D, Left/Right, or on-screen buttons)
+    let trimInput = holdTrimDir;
+    const goLeft = keys.has('ArrowLeft') || keys.has('KeyA');
+    const goRight = keys.has('ArrowRight') || keys.has('KeyD');
+    if (goLeft && !goRight) trimInput = -1;
+    else if (goRight && !goLeft) trimInput = 1;
+    else if (goLeft && goRight) trimInput = 0;
+    btnLeft.classList.toggle('held', trimInput < 0);
+    btnRight.classList.toggle('held', trimInput > 0);
 
     // Integrate each pod with Archimedes' buoyancy + fluid drag + currents
     for (let pIdx = 0; pIdx < pods.length; pIdx++) {
@@ -3129,7 +3236,7 @@
       ctx.lineTo(gx, gy - 14);
       ctx.lineTo(gx + 10, gy - 3);
       ctx.stroke();
-      drawGuidePill(gx, gy - 36, '1 · HOLD W / ↑ TO FLOAT UP', '#4cf7de');
+      drawGuidePill(gx, gy - 36, '1 · HOLD W / ↑ OR PRESS SPACE', '#4cf7de');
     } else if (pod.x < 880) {
       // Step 2: Ride the current right across the reef
       const gx = Math.min(790, Math.max(300, pod.x + 120));
@@ -4168,6 +4275,13 @@
       return;
     }
 
+    if (!controlsOverlay.classList.contains('hidden')) {
+      if (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'KeyH' || e.code === 'Enter') {
+        closeControlsModal();
+      }
+      return;
+    }
+
     if ((e.code === 'KeyP' || e.code === 'Escape') && mode === 'playing') {
       pauseGame();
       return;
@@ -4178,10 +4292,15 @@
       return;
     }
 
+    if (e.code === 'KeyH') {
+      openControlsModal(mode);
+      return;
+    }
+
     if (mode !== 'playing') return;
 
     if (e.code === 'Space') {
-      setNeutralBuoyancy();
+      if (!e.repeat) cycleBuoyancyWithSpace();
     } else if (e.code === 'Tab') {
       selectNextActivePod();
     } else if (e.code === 'KeyR') {
@@ -4207,8 +4326,20 @@
   window.addEventListener('blur', () => {
     keys.clear();
     holdDir = 0;
+    holdTrimDir = 0;
     btnFloat.classList.remove('held');
     btnSink.classList.remove('held');
+    btnLeft.classList.remove('held');
+    btnRight.classList.remove('held');
+  });
+
+  window.addEventListener('pointerup', () => {
+    holdDir = 0;
+    holdTrimDir = 0;
+    btnFloat.classList.remove('held');
+    btnSink.classList.remove('held');
+    btnLeft.classList.remove('held');
+    btnRight.classList.remove('held');
   });
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -4287,6 +4418,25 @@
     btn.addEventListener('pointercancel', stop);
   }
 
+  function bindTrimButton(btn, dir) {
+    const start = (e) => {
+      e.preventDefault();
+      Sound.unlock();
+      holdTrimDir = dir;
+      btn.classList.add('held');
+    };
+    const stop = () => {
+      if (holdTrimDir === dir) holdTrimDir = 0;
+      btn.classList.remove('held');
+    };
+    btn.addEventListener('pointerdown', start);
+    btn.addEventListener('pointerup', stop);
+    btn.addEventListener('pointerleave', stop);
+    btn.addEventListener('pointercancel', stop);
+  }
+
+  bindTrimButton(btnLeft, -1);
+  bindTrimButton(btnRight, 1);
   bindHoldButton(btnFloat, -1);
   bindHoldButton(btnSink, 1);
 
@@ -4307,6 +4457,9 @@
   }
 
   btnVectors.addEventListener('click', toggleVectors);
+  btnControls.addEventListener('click', () => openControlsModal('playing'));
+  btnTitleControls.addEventListener('click', () => openControlsModal('title'));
+  btnControlsClose.addEventListener('click', closeControlsModal);
   btnMute.addEventListener('click', toggleMute);
   btnPause.addEventListener('click', () => {
     if (mode === 'playing') pauseGame();
