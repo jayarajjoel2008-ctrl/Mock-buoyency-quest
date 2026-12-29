@@ -389,6 +389,33 @@
     },
   ];
 
+  // ---- Separate Per-Level Constraint Rules Registry (isolated from base STAGES) ----
+  // Level 5 only (0-indexed stageIdx === 4): secondary environment switches + strict air cap
+  const LEVEL_RULES = Object.freeze({
+    4: Object.freeze({
+      id: 'l5-switch-strict-cap',
+      hudBadge: '52 AIR + 2 SW',
+      objectiveNote: 'Hit LOCK GATE & FREE LIFT switches under the strict 52 air cap, then dock.',
+      completionNote: 'Both mandatory switches ON, 1/1 Cobalt pod docked, air ≤ 52 cap.',
+      tip: 'L5 Rule: Strict 52 air cap! Ride bottom to LOCK GATE, float to FREE LIFT, then dock.',
+      strictAirCap: 52,
+      switches: [
+        { id: 'sw5Lock', x: 355, y: 585, r: 27, color: '#f5b942', label: 'LOCK GATE', action: 'openGate', targetId: 'l5Lock', pressed: false },
+        { id: 'sw5Vent', x: 640, y: 382, r: 27, color: '#2dd4bf', label: 'FREE LIFT', action: 'boostFlow', targetId: 'l5Vent', boostCurrentIdx: 0, boostVx: 170, pressed: false },
+      ],
+      gates: [
+        { id: 'l5Lock', mode: 'switch', x: 895, y: 130, closedY: 130, openY: -22, w: 34, h: 148, open: false, openProgress: 0 },
+      ],
+      vents: [
+        { id: 'l5Vent', x: 755, y: 452, w: 58, topY: 165, power: 585, active: false },
+      ],
+    }),
+  });
+
+  function getLevelRule(index) {
+    return LEVEL_RULES[index] || null;
+  }
+
   // ---- Audio Synthesizer (Web Audio, zero external files, starts after user input) ----
   const Sound = (() => {
     let ctx = null;
@@ -546,6 +573,8 @@
   const hudDocked = document.getElementById('hudDocked');
   const hudSwitchesPill = document.getElementById('hudSwitchesPill');
   const hudSwitches = document.getElementById('hudSwitches');
+  const hudRulePill = document.getElementById('hudRulePill');
+  const hudRuleLabel = document.getElementById('hudRuleLabel');
   const hudTimePill = document.getElementById('hudTimePill');
   const hudTime = document.getElementById('hudTime');
   const hullPips = document.getElementById('hullPips');
@@ -649,6 +678,7 @@
   } catch (_) {}
   let airMax = null; // null = unlimited (Level 1), number = strict budget
   let airRemaining = Infinity;
+  let activeRule = null; // Active separate constraint rule from LEVEL_RULES (Level 5 only)
   let airEmptyGrace = 0; // brief grace window before failing when air depletes
   let outOfAirWarned = false;
   let lowAirWarned = false;
@@ -1204,12 +1234,15 @@
   function loadStage(index, showHint = true) {
     stageIdx = clamp(index, 0, STAGES.length - 1);
     const st = STAGES[stageIdx];
+    const rule = getLevelRule(stageIdx);
+    activeRule = rule;
     stageTime = 0;
     timeRemaining = st.timeLimit || 90;
     lastCountdownBeep = 99;
     stageScore = 0;
     hardBumps = 0;
-    airMax = st.airLimit !== undefined ? st.airLimit : null;
+    const baseAirLimit = st.airLimit !== undefined ? st.airLimit : null;
+    airMax = rule && typeof rule.strictAirCap === 'number' ? rule.strictAirCap : baseAirLimit;
     airRemaining = airMax === null ? Infinity : airMax;
     airEmptyGrace = 0;
     outOfAirWarned = false;
@@ -1234,8 +1267,8 @@
 
     currents = st.currents.map((c) => ({ ...c }));
     obstacles = st.obstacles.map((o) => ({ ...o }));
-    vents = st.vents.map((v) => ({ active: true, ...v }));
-    gates = st.gates.map((g) => ({
+    vents = [...st.vents, ...(rule && rule.vents ? rule.vents : [])].map((v) => ({ active: true, ...v }));
+    gates = [...st.gates, ...(rule && rule.gates ? rule.gates : [])].map((g) => ({
       mode: 'oscillate',
       ...g,
       y: g.mode === 'switch' ? g.closedY : (g.minY + g.maxY) * 0.5,
@@ -1246,7 +1279,11 @@
       vx: 0,
       vy: 0,
     }));
-    switches = (st.switches || []).map((s) => ({ ...s, pressed: false, flash: 0 }));
+    switches = [...(st.switches || []), ...(rule && rule.switches ? rule.switches : [])].map((s) => ({
+      ...s,
+      pressed: false,
+      flash: 0,
+    }));
     docks = st.docks.map((d) => ({
       ...d,
       occupiedBy: null,
@@ -1308,8 +1345,9 @@
     syncHud();
     syncControlPanel();
 
-    if (showHint && st.tip) {
-      showToast(st.tip, 4.2);
+    const tipText = (rule && rule.tip) || st.tip;
+    if (showHint && tipText) {
+      showToast(tipText, 4.2);
     }
   }
 
@@ -1437,6 +1475,14 @@
         hudSwitchesPill.classList.add('hidden');
       }
     }
+    if (hudRulePill && hudRuleLabel) {
+      if (activeRule && activeRule.hudBadge) {
+        hudRulePill.classList.remove('hidden');
+        hudRuleLabel.textContent = activeRule.hudBadge;
+      } else {
+        hudRulePill.classList.add('hidden');
+      }
+    }
     hudScore.textContent = String(totalScore + stageScore);
     updateTimerUI();
     updateResourceUI();
@@ -1520,15 +1566,18 @@
       btn.className = 'level-card' + (idx === stageIdx && mode !== 'title' ? ' current' : '');
       const stars = stageStars[idx] || 0;
       const starText = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      const rule = getLevelRule(idx);
       const best = typeof bestTimes[idx] === 'number' ? `${bestTimes[idx].toFixed(1)}s` : '--';
-      const airText = st.airLimit === null ? '∞ Air' : `${st.airLimit} Air`;
+      const airCap = rule && typeof rule.strictAirCap === 'number' ? rule.strictAirCap : st.airLimit;
+      const airText = airCap === null ? '∞ Air' : `${airCap} Air`;
+      const objText = (rule && rule.objectiveNote) || st.objective;
       btn.innerHTML = `
         <div class="level-card-top">
           <span>LEVEL ${idx + 1}</span>
           <span class="level-card-stars">${starText}</span>
         </div>
         <div class="level-card-title">${st.name}</div>
-        <div class="level-card-obj">${st.objective}</div>
+        <div class="level-card-obj">${objText}</div>
         <div class="level-card-meta">
           <span>⏱ ${st.timeLimit}s</span>
           <span>•</span>
@@ -1591,9 +1640,10 @@
     btnLeft.classList.remove('held');
     btnRight.classList.remove('held');
     const st = STAGES[stageIdx];
+    const rule = activeRule;
     pauseTitle.textContent = `Level ${stageIdx + 1} · ${st.name}`;
-    pauseObjective.textContent = st.objective;
-    pauseCompletion.textContent = st.completion;
+    pauseObjective.textContent = (rule && rule.objectiveNote) || st.objective;
+    pauseCompletion.textContent = (rule && rule.completionNote) || st.completion;
     pauseScore.textContent = String(totalScore + stageScore);
     pauseTime.textContent = formatTime(timeRemaining);
     pauseAir.textContent = airMax === null ? '∞' : `${Math.round(Math.max(0, airRemaining))}`;
@@ -2688,14 +2738,14 @@
           if (sw.action === 'openGate') {
             const targetGate = gates.find((g) => g.id === sw.targetId);
             if (targetGate) targetGate.open = true;
-            showToast('Gate A unlocked! Float up into the middle counter-current.', 3.2);
+            showToast(`${sw.label} unlocked! Adjust buoyancy to ride the next channel.`, 3.2);
           } else if (sw.action === 'boostFlow') {
             const targetVent = vents.find((v) => v.id === sw.targetId);
             if (targetVent) targetVent.active = true;
             if (typeof sw.boostCurrentIdx === 'number' && currents[sw.boostCurrentIdx]) {
               currents[sw.boostCurrentIdx].vx = sw.boostVx;
             }
-            showToast('Geyser ON & upper current boosted! Ride straight into the dock.', 3.2);
+            showToast(`${sw.label} ON & current boosted! Ride the lift to save air.`, 3.2);
           }
           syncHud();
           if (evaluateMandatoryConditions().allPassed) {
