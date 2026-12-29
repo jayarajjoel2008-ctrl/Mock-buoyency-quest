@@ -489,6 +489,11 @@
         const vol = Math.min(0.11, Math.max(0.02, intensity * 0.00045));
         tone(135, 65, 0.09, 'triangle', vol);
       },
+      // Distinct invalid-action cue (short dull low double-thud, rate-limited)
+      invalid() {
+        tone(152, 118, 0.08, 'square', 0.036, 0);
+        tone(128, 96, 0.09, 'square', 0.034, 0.095);
+      },
       hurt() {
         tone(190, 72, 0.22, 'sawtooth', 0.065);
       },
@@ -647,6 +652,18 @@
   let cueTimer = 0;
   let cueFlash = 0;
   let cueFlashColor = 'rgba(76, 247, 222, 0.45)';
+  let invalidCueTimer = 0;
+  let lastInvalidSound = 0;
+  let reducedMotion = false;
+  try {
+    const mq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (mq) {
+      reducedMotion = Boolean(mq.matches);
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', (ev) => { reducedMotion = Boolean(ev.matches); });
+      }
+    }
+  } catch (_) {}
   let hull = 3;
   const maxHull = 3;
   let showVectors = true;
@@ -749,9 +766,58 @@
     const i0 = Math.floor(t);
     const i1 = Math.min(WAVE_NODES - 1, i0 + 1);
     const f = t - i0;
+    if (reducedMotion) return WATER_Y;
     const base = lerp(waveY[i0], waveY[i1], f);
     const ambient = Math.sin(elapsed * 1.9 + x * 0.022) * 2.5 + Math.cos(elapsed * 1.2 - x * 0.036) * 1.5;
     return WATER_Y + base + ambient;
+  }
+
+  // Exact circular-segment submerged area fraction (scales upward buoyant force physically!)
+  function getSubmergedFraction(podY, r, surfY) {
+    const h = clamp(podY + r - surfY, 0, 2 * r);
+    if (h <= 0) return 0;
+    if (h >= 2 * r) return 1;
+    const cosArg = clamp((r - h) / r, -1, 1);
+    const theta = 2 * Math.acos(cosArg);
+    return (theta - Math.sin(theta)) / (2 * Math.PI);
+  }
+
+  // Compute exact equilibrium depth where upward buoyant force equals downward weight (Fb = Fg)
+  function getEquilibriumDepth(pod) {
+    const st = STAGES[stageIdx];
+    const surfY = waterSurfaceY(pod.x);
+    const minY = surfY - pod.r;
+    const maxY = FLOOR_Y - pod.r;
+    const netAt = (y) => {
+      const f = getSubmergedFraction(y, pod.r, surfY);
+      const fl = f > 0 ? getLocalWaterDensity(y) : 0.0012;
+      const atm = f > 0 ? getPressureAt(y) : 1.0;
+      const comp = st.pressureChallenge ? Math.max(0, (atm - 1.6) * 0.028) : 0;
+      return fl * f - (pod.density + comp); // >0 floats up, <0 sinks down
+    };
+    const steps = 48;
+    let prevY = minY;
+    let prevN = netAt(prevY);
+    if (prevN >= 0) return { y: minY, kind: 'surface' };
+    for (let i = 1; i <= steps; i++) {
+      const y = lerp(minY, maxY, i / steps);
+      const n = netAt(y);
+      if (n >= 0) {
+        // Binary refine exact zero-crossing
+        let lo = prevY;
+        let hi = y;
+        for (let b = 0; b < 8; b++) {
+          const mid = (lo + hi) * 0.5;
+          if (netAt(mid) >= 0) hi = mid;
+          else lo = mid;
+        }
+        const eqY = (lo + hi) * 0.5;
+        return { y: eqY, kind: eqY <= surfY + pod.r * 0.85 ? 'surface' : 'layer' };
+      }
+      prevY = y;
+      prevN = n;
+    }
+    return { y: maxY, kind: 'floor' };
   }
 
   function splashAt(x, strength) {
@@ -796,6 +862,10 @@
   }
 
   function spawnCelebrationBurst(x, y, accentColor = '#ffe38e') {
+    if (reducedMotion) {
+      particles.push({ kind: 'ring', x, y, vx: 0, vy: 0, r: 22, life: 0.45, maxLife: 0.45, color: accentColor });
+      return;
+    }
     const colors = [accentColor, '#4cf7de', '#ffd166', '#ffffff'];
     for (let i = 0; i < 24; i++) {
       if (particles.length >= MAX_PARTICLES) break;
@@ -886,7 +956,7 @@
 
   function triggerVisualCue(kind, icon, text, duration = 1.6) {
     if (!cueIndicator || !cueIcon || !cueText) return;
-    cueIndicator.classList.remove('hidden', 'valid', 'warning', 'hurt', 'complete');
+    cueIndicator.classList.remove('hidden', 'valid', 'warning', 'hurt', 'complete', 'invalid');
     cueIndicator.classList.add(kind);
     cueIcon.textContent = icon;
     cueText.textContent = text;
@@ -897,10 +967,22 @@
     } else if (kind === 'complete') {
       cueFlash = 0.34;
       cueFlashColor = 'rgba(110, 247, 178, 0.42)';
-    } else if (kind === 'hurt') {
-      cueFlash = 0.36;
-      cueFlashColor = 'rgba(255, 107, 87, 0.48)';
+    } else if (kind === 'hurt' || kind === 'invalid') {
+      cueFlash = 0.34;
+      cueFlashColor = 'rgba(255, 94, 77, 0.5)';
     }
+  }
+
+  function triggerInvalidAction(reason, targetPod = null) {
+    const now = performance.now();
+    if (now - lastInvalidSound >= 240) {
+      lastInvalidSound = now;
+      Sound.invalid();
+    }
+    invalidCueTimer = 0.38;
+    if (controlPanel) controlPanel.classList.add('invalid-cue');
+    if (targetPod) targetPod.invalidPulse = 0.38;
+    triggerVisualCue('invalid', '⛔', reason, 1.35);
   }
 
   function syncMuteUI() {
@@ -1128,13 +1210,15 @@
     airEmptyGrace = 0;
     outOfAirWarned = false;
     lowAirWarned = false;
+    invalidCueTimer = 0;
+    if (controlPanel) controlPanel.classList.remove('invalid-cue');
     holdDir = 0;
     holdTrimDir = 0;
     keys.clear();
     hull = maxHull;
     hitFlash = 0;
     screenShake = 0;
-    stageFade = 0.45;
+    stageFade = reducedMotion ? 0 : 0.45;
     bannerText = `LEVEL ${stageIdx + 1}`;
     bannerSub = st.name;
     bannerTimer = mode === 'playing' ? 1.85 : 0;
@@ -1192,6 +1276,8 @@
         trimDir: 0,
         valvePulse: 0,
         valveDir: 0,
+        statePulse: 0,
+        invalidPulse: 0,
         hurtCooldown: 0,
         pressureStress: 0,
         pressureAtm: 1.0,
@@ -1762,7 +1848,7 @@
   function damageHull(x, y) {
     hull = Math.max(0, hull - 1);
     hitFlash = 0.35;
-    screenShake = 8;
+    screenShake = reducedMotion ? 0 : 8;
     Sound.hurt();
     triggerVisualCue('hurt', '⚠', 'HULL HIT!', 1.5);
     syncHud();
@@ -1896,15 +1982,32 @@
   function adjustActivePodDensity(delta) {
     const pod = pods[activePodIdx];
     if (!pod || pod.docked || mode !== 'playing') return;
+    if (airMax !== null && airRemaining <= 0.001) {
+      triggerInvalidAction('NO AIR LEFT', pod);
+      updateResourceUI();
+      return;
+    }
+    if (delta < 0 && pod.density <= MIN_DENSITY + 0.0005) {
+      triggerInvalidAction('MAX BUOYANCY (0.50)', pod);
+      return;
+    }
+    if (delta > 0 && pod.density >= MAX_DENSITY - 0.0005) {
+      triggerInvalidAction('MIN BUOYANCY (1.65)', pod);
+      return;
+    }
     const targetDensity = clamp(pod.density + delta, MIN_DENSITY, MAX_DENSITY);
     const wantedDelta = targetDensity - pod.density;
     const allowedDelta = spendAirForDelta(wantedDelta);
-    if (Math.abs(allowedDelta) <= 0.0005) return;
+    if (Math.abs(allowedDelta) <= 0.0005) {
+      triggerInvalidAction('NO AIR LEFT', pod);
+      return;
+    }
 
     pod.density = clamp(pod.density + allowedDelta, MIN_DENSITY, MAX_DENSITY);
     pod.buoyState = classifyBuoyancy(pod);
     const rising = allowedDelta < 0;
     pod.valvePulse = 0.22;
+    pod.statePulse = 0.36;
     pod.valveDir = rising ? -1 : 1;
     Sound.bubble(rising);
     if (Math.random() < 0.78) {
@@ -1944,6 +2047,7 @@
     pod.gravForce = pod.density;
     pod.buoyState = classifyBuoyancy(pod);
     pod.valvePulse = 0.35;
+    pod.statePulse = 0.55;
     pod.valveDir = 0;
     Sound.validAction();
     triggerVisualCue('valid', '●', 'NEUTRAL SET', 1.2);
@@ -2004,6 +2108,7 @@
     pod.gravForce = pod.density;
     pod.buoyState = classifyBuoyancy(pod);
     pod.valvePulse = 0.35;
+    pod.statePulse = 0.6;
     pod.valveDir = vDir;
     Sound.validAction();
     triggerVisualCue('valid', vDir < 0 ? '▲' : vDir > 0 ? '▼' : '●', label, 1.3);
@@ -2037,6 +2142,10 @@
 
     if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt);
     if (cueFlash > 0) cueFlash = Math.max(0, cueFlash - dt);
+    if (invalidCueTimer > 0) {
+      invalidCueTimer = Math.max(0, invalidCueTimer - dt);
+      if (invalidCueTimer <= 0 && controlPanel) controlPanel.classList.remove('invalid-cue');
+    }
     if (cueTimer > 0) {
       cueTimer = Math.max(0, cueTimer - dt);
       if (cueTimer <= 0 && cueIndicator) cueIndicator.classList.add('hidden');
@@ -2233,6 +2342,8 @@
       const pod = pods[pIdx];
       if (pod.hurtCooldown > 0) pod.hurtCooldown = Math.max(0, pod.hurtCooldown - dt);
       if (pod.valvePulse > 0) pod.valvePulse = Math.max(0, pod.valvePulse - dt);
+      if (pod.statePulse > 0) pod.statePulse = Math.max(0, pod.statePulse - dt);
+      if (pod.invalidPulse > 0) pod.invalidPulse = Math.max(0, pod.invalidPulse - dt);
 
       // Update internal bubbles floating inside glass ballast belly
       for (const ib of pod.internalBubbles) {
@@ -2259,8 +2370,7 @@
       }
 
       const surfY = waterSurfaceY(pod.x);
-      const bottom = pod.y + pod.r;
-      const subFrac = clamp((bottom - surfY) / (2 * pod.r), 0, 1);
+      const subFrac = getSubmergedFraction(pod.y, pod.r, surfY);
       pod.submergedFrac = subFrac;
 
       const isSub = subFrac > 0.08;
@@ -2418,8 +2528,8 @@
       pod.sloshV *= Math.pow(0.88, dt * 60);
       pod.sloshAngle = clamp(pod.sloshAngle + pod.sloshV * dt, -0.48, 0.48);
 
-      // Subtle hydrodynamic squash/stretch proportional to vertical surge speed
-      const targetSquash = clamp((Math.abs(pod.vy) - 45) * 0.00028, 0, 0.065);
+      // Subtle hydrodynamic squash/stretch proportional to vertical surge speed (disabled in reduced motion to keep shapes exact)
+      const targetSquash = reducedMotion ? 0 : clamp((Math.abs(pod.vy) - 45) * 0.00028, 0, 0.065);
       pod.squash = lerp(pod.squash, targetSquash, dt * 10);
 
       // Hydrodynamic slipstream wake trail behind moving pods
@@ -2626,9 +2736,9 @@
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, cssW, cssH);
 
-    // Camera shake
-    const sx = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
-    const sy = screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+    // Camera shake (strictly disabled when reduced motion is preferred)
+    const sx = !reducedMotion && screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
+    const sy = !reducedMotion && screenShake > 0 ? (Math.random() - 0.5) * screenShake : 0;
 
     ctx.save();
     ctx.translate(offsetX + sx, offsetY + sy);
@@ -2658,6 +2768,7 @@
     drawKelp(1);
     drawBgBubbles();
     drawGuidedTutorial();
+    drawEquilibriumMarker();
     drawPods();
     drawParticles();
     drawFloatingTexts();
@@ -3993,6 +4104,80 @@
     }
   }
 
+  // Live balance depth indicator showing exactly where upward buoyant force equals downward weight (Fb = Fg)
+  function drawEquilibriumMarker() {
+    if (mode !== 'playing') return;
+    const pod = pods[activePodIdx];
+    if (!pod || pod.docked) return;
+    const eq = getEquilibriumDepth(pod);
+    const eqY = eq.y;
+    const dist = Math.abs(eqY - pod.y);
+    const balanced = dist < 10;
+
+    ctx.save();
+    const lineColor = balanced ? '#6ef7b2' : eq.kind === 'floor' ? '#ff9c7a' : '#ffe066';
+    const span = 128;
+    const x1 = Math.max(TANK_LEFT + 12, pod.x - span);
+    const x2 = Math.min(TANK_RIGHT - 12, pod.x + span);
+
+    // Subtle vertical connector line from pod toward balance depth
+    if (dist > pod.r + 6) {
+      ctx.strokeStyle = `${lineColor}55`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(pod.x, pod.y);
+      ctx.lineTo(pod.x, eqY);
+      ctx.stroke();
+    }
+
+    // Crisp horizontal balance depth line
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = balanced ? 3 : 2.2;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.moveTo(x1, eqY);
+    ctx.lineTo(x2, eqY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Diamond balance marker at pod X
+    ctx.fillStyle = lineColor;
+    ctx.strokeStyle = '#0b3552';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pod.x, eqY - 6);
+    ctx.lineTo(pod.x + 6, eqY);
+    ctx.lineTo(pod.x, eqY + 6);
+    ctx.lineTo(pod.x - 6, eqY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Concise label showing why forces balance here
+    const tag = balanced
+      ? '⇄ BALANCED (Fb = Fg)'
+      : eq.kind === 'surface'
+        ? '⇄ SURFACE BALANCE'
+        : eq.kind === 'floor'
+          ? '▼ SINKS TO FLOOR'
+          : '⇄ DEPTH BALANCE';
+    ctx.font = '800 9.5px "Segoe UI", system-ui, sans-serif';
+    const tw = ctx.measureText(tag).width + 14;
+    const lx = clamp(x2 + tw * 0.5 + 8, TANK_LEFT + tw * 0.5 + 8, TANK_RIGHT - tw * 0.5 - 8);
+    ctx.fillStyle = 'rgba(7, 26, 40, 0.84)';
+    roundRectPath(ctx, lx - tw * 0.5, eqY - 9.5, tw, 19, 9.5);
+    ctx.fill();
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.fillStyle = lineColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tag, lx, eqY);
+    ctx.restore();
+  }
+
   function drawPods() {
     for (let i = 0; i < pods.length; i++) {
       const p = pods[i];
@@ -4019,19 +4204,50 @@
         ctx.restore();
       }
 
+      const invOff = !reducedMotion && p.invalidPulse > 0 ? Math.sin(elapsed * 55) * 4 * (p.invalidPulse / 0.38) : 0;
       ctx.save();
-      ctx.translate(p.x, p.y);
+      ctx.translate(p.x + invOff, p.y);
 
-      // Selection reticle ring colored subtly by buoyancy state
+      // Clear glowing success double-outline when pod is docked!
+      if (p.docked) {
+        ctx.save();
+        ctx.strokeStyle = '#0b3552';
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#39ffb5';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Distinct red-coral dashed invalid-action outline
+      if (p.invalidPulse > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#ff5e4d';
+        ctx.lineWidth = 3.5;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r + 13, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Selection reticle ring colored by buoyancy state (static when reduced motion is preferred)
       if (isSelected) {
         ctx.save();
         ctx.strokeStyle = stateColor;
-        ctx.globalAlpha = 0.85;
-        ctx.lineWidth = 2.5;
+        ctx.globalAlpha = 0.88;
+        ctx.lineWidth = 2.6;
         ctx.setLineDash([8, 6]);
-        ctx.rotate(elapsed * (p.buoyState === 'positive' ? 1.15 : p.buoyState === 'negative' ? -1.15 : 0.3));
+        if (!reducedMotion) {
+          ctx.rotate(elapsed * (p.buoyState === 'positive' ? 1.15 : p.buoyState === 'negative' ? -1.15 : 0.3));
+        }
         ctx.beginPath();
-        ctx.arc(0, 0, p.r + 11, 0, Math.PI * 2);
+        ctx.arc(0, 0, p.r + 11 + (reducedMotion ? 0 : p.statePulse * 5), 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -4237,11 +4453,12 @@
         ctx.restore();
       }
 
-      // Diegetic Archimedes Force Vectors (Fb upward vs Fg downward)
+      // Diegetic Archimedes Force Vectors (Fb scales directly with fluid density × submerged volume!)
       if (showVectors && isSelected && mode === 'playing') {
-        const fbLen = Math.min(64, p.buoyForce * 38);
-        const fgLen = Math.min(64, p.gravForce * 38);
-        drawForceArrow(p.r + 22, 0, -fbLen, '#45f5de', 'Fb');
+        const fbLen = Math.min(68, p.buoyForce * 40);
+        const fgLen = Math.min(68, p.gravForce * 40);
+        const fbLabel = p.submergedFrac < 0.99 ? `Fb ${Math.round(p.submergedFrac * 100)}%` : 'Fb';
+        drawForceArrow(p.r + 22, 0, -fbLen, '#45f5de', fbLabel);
         drawForceArrow(-p.r - 22, 0, fgLen, '#ff8e6e', 'Fg');
       }
 
@@ -4527,13 +4744,17 @@
     const w = clientToWorld(e.clientX, e.clientY);
     if (mode !== 'playing') return;
 
-    // Click any pod directly to select it
+    // Click any pod directly to select it (invalid-action cue if already docked!)
     for (let i = 0; i < pods.length; i++) {
       const p = pods[i];
-      if (p.docked) continue;
       if (Math.hypot(w.x - p.x, w.y - p.y) <= p.r + 16) {
+        if (p.docked) {
+          triggerInvalidAction('ALREADY DOCKED', p);
+          return;
+        }
         selectPod(i);
-        Sound.click();
+        Sound.validAction();
+        triggerVisualCue('valid', '◎', `${POD_TYPES[p.type].name.toUpperCase()} SELECTED`, 1.0);
         return;
       }
     }
