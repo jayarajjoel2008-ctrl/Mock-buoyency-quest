@@ -362,6 +362,23 @@ body {
   transform: translateY(1px) scale(0.97);
 }
 
+.valve-btn:disabled,
+.valve-btn.locked {
+  opacity: 0.42;
+  filter: grayscale(0.7);
+  cursor: not-allowed;
+  transform: none;
+}
+
+#densitySlider:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-row {
+  flex-wrap: wrap;
+}
+
 .float-btn {
   background: linear-gradient(180deg, #16a89a 0%, #0e7770 100%);
   border-color: rgba(114, 247, 229, 0.45);

@@ -57,8 +57,11 @@
         <button id="btnMute" class="icon-btn" type="button" title="Toggle sound (M)">
           <span id="muteIcon" aria-hidden="true">🔊</span>
         </button>
-        <button id="btnReset" class="icon-btn" type="button" title="Reset stage (R)">
-          <span aria-hidden="true">↺</span> Reset
+        <button id="btnReset" class="icon-btn" type="button" title="Retry current level (R)">
+          <span aria-hidden="true">↺</span> Retry
+        </button>
+        <button id="btnRestartGame" class="icon-btn" type="button" title="Restart campaign from Level 1">
+          <span aria-hidden="true">⟲</span> Restart
         </button>
       </div>
     </header>
@@ -79,6 +82,8 @@
               POD ρ <strong id="podDensityVal">1.00</strong>
               <span class="gauge-sep">·</span>
               WATER ρ <strong id="waterDensityVal">1.00</strong>
+              <span class="gauge-sep">·</span>
+              <span id="adjStatus">∞ AIR</span>
             </span>
           </div>
           <div class="slider-wrap">
@@ -178,32 +183,40 @@
         </div>
         <div class="btn-row">
           <button id="btnReplayStage" class="secondary-btn" type="button">↺ Replay</button>
+          <button id="btnClearRestart" class="secondary-btn" type="button">⟲ Restart</button>
           <button id="btnNextStage" class="primary-btn" type="button">Next Stage →</button>
         </div>
       </div>
     </div>
 
-    <!-- Time Out Overlay -->
-    <div id="timeoutOverlay" class="overlay hidden">
+    <!-- Lose / Failure State Overlay -->
+    <div id="loseOverlay" class="overlay hidden">
       <div class="overlay-card compact-card">
-        <div class="badge danger-badge">TIME EXPIRED</div>
-        <h2 id="timeoutTitle">Out of Time!</h2>
-        <p class="subtitle">The countdown reached 00:00 before all pods docked.</p>
+        <div id="loseBadge" class="badge danger-badge">MISSION FAILED</div>
+        <h2 id="loseTitle">Objective Failed!</h2>
+        <p id="loseMessage" class="subtitle">The stage objectives were not completed.</p>
         <div class="stat-row">
           <div class="stat-box">
             <span class="stat-label">Level</span>
-            <strong id="timeoutLevel">1 / 7</strong>
+            <strong id="loseLevel">1 / 7</strong>
           </div>
           <div class="stat-box">
             <span class="stat-label">Docked</span>
-            <strong id="timeoutDocked">0 / 1</strong>
+            <strong id="loseDocked">0 / 1</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Air Left</span>
+            <strong id="loseAir">0</strong>
           </div>
           <div class="stat-box">
             <span class="stat-label">Score</span>
-            <strong id="timeoutScore">0</strong>
+            <strong id="loseScore">0</strong>
           </div>
         </div>
-        <button id="btnTimeoutRetry" class="primary-btn" type="button">↺ Retry Level</button>
+        <div class="btn-row">
+          <button id="btnLoseRestart" class="secondary-btn" type="button">⟲ Restart Game</button>
+          <button id="btnLoseRetry" class="primary-btn" type="button">↺ Retry Level</button>
+        </div>
       </div>
     </div>
 

@@ -409,7 +409,7 @@
   const controlPanel = document.getElementById('controlPanel');
   const titleOverlay = document.getElementById('titleOverlay');
   const clearOverlay = document.getElementById('clearOverlay');
-  const timeoutOverlay = document.getElementById('timeoutOverlay');
+  const loseOverlay = document.getElementById('loseOverlay');
   const victoryOverlay = document.getElementById('victoryOverlay');
 
   const hudStage = document.getElementById('hudStage');
@@ -431,6 +431,7 @@
   const buoyStateBadge = document.getElementById('buoyStateBadge');
   const podDensityVal = document.getElementById('podDensityVal');
   const waterDensityVal = document.getElementById('waterDensityVal');
+  const adjStatus = document.getElementById('adjStatus');
 
   const btnFloat = document.getElementById('btnFloat');
   const btnNeutral = document.getElementById('btnNeutral');
@@ -439,9 +440,11 @@
   const btnMute = document.getElementById('btnMute');
   const muteIcon = document.getElementById('muteIcon');
   const btnReset = document.getElementById('btnReset');
+  const btnRestartGame = document.getElementById('btnRestartGame');
 
   const startBtn = document.getElementById('startBtn');
   const btnReplayStage = document.getElementById('btnReplayStage');
+  const btnClearRestart = document.getElementById('btnClearRestart');
   const btnNextStage = document.getElementById('btnNextStage');
   const btnPlayAgain = document.getElementById('btnPlayAgain');
 
@@ -457,10 +460,15 @@
   const bdEffPct = document.getElementById('bdEffPct');
   const bdEff = document.getElementById('bdEff');
   const bdTime = document.getElementById('bdTime');
-  const timeoutLevel = document.getElementById('timeoutLevel');
-  const timeoutDocked = document.getElementById('timeoutDocked');
-  const timeoutScore = document.getElementById('timeoutScore');
-  const btnTimeoutRetry = document.getElementById('btnTimeoutRetry');
+  const loseBadge = document.getElementById('loseBadge');
+  const loseTitle = document.getElementById('loseTitle');
+  const loseMessage = document.getElementById('loseMessage');
+  const loseLevel = document.getElementById('loseLevel');
+  const loseDocked = document.getElementById('loseDocked');
+  const loseAir = document.getElementById('loseAir');
+  const loseScore = document.getElementById('loseScore');
+  const btnLoseRetry = document.getElementById('btnLoseRetry');
+  const btnLoseRestart = document.getElementById('btnLoseRestart');
   const victoryScore = document.getElementById('victoryScore');
   const victoryBest = document.getElementById('victoryBest');
   const victoryTime = document.getElementById('victoryTime');
@@ -488,7 +496,9 @@
   } catch (_) {}
   let airMax = null; // null = unlimited (Level 1), number = strict budget
   let airRemaining = Infinity;
+  let airEmptyGrace = 0; // brief grace window before failing when air depletes
   let outOfAirWarned = false;
+  let lastResourceReason = '';
   let hull = 3;
   const maxHull = 3;
   let showVectors = true;
@@ -897,7 +907,11 @@
     hardBumps = 0;
     airMax = st.airLimit !== undefined ? st.airLimit : null;
     airRemaining = airMax === null ? Infinity : airMax;
+    airEmptyGrace = 0;
     outOfAirWarned = false;
+    lastResourceReason = '';
+    holdDir = 0;
+    keys.clear();
     hull = maxHull;
     hitFlash = 0;
     screenShake = 0;
@@ -1038,18 +1052,40 @@
   }
 
   function updateResourceUI() {
+    const depleted = airMax !== null && airRemaining <= 0.001;
+    btnFloat.disabled = depleted;
+    btnSink.disabled = depleted;
+    btnNeutral.disabled = depleted;
+    densitySlider.disabled = depleted;
+    btnFloat.classList.toggle('locked', depleted);
+    btnSink.classList.toggle('locked', depleted);
+    btnNeutral.classList.toggle('locked', depleted);
+
     if (airMax === null) {
       hudResource.textContent = '∞';
       resourceBar.style.width = '100%';
       hudResourcePill.classList.remove('low', 'empty');
+      if (adjStatus) {
+        adjStatus.textContent = '∞ AIR';
+        adjStatus.style.color = '#79ffea';
+      }
       return;
     }
     const clamped = Math.max(0, Math.round(airRemaining));
     const pct = clamp((airRemaining / airMax) * 100, 0, 100);
     hudResource.textContent = `${clamped}/${airMax}`;
     resourceBar.style.width = `${pct}%`;
-    hudResourcePill.classList.toggle('empty', airRemaining <= 0.1);
-    hudResourcePill.classList.toggle('low', airRemaining > 0.1 && pct <= 30);
+    hudResourcePill.classList.toggle('empty', depleted);
+    hudResourcePill.classList.toggle('low', !depleted && pct <= 30);
+    if (adjStatus) {
+      if (depleted) {
+        adjStatus.textContent = 'LOCKED · 0 AIR';
+        adjStatus.style.color = '#ff9c8a';
+      } else {
+        adjStatus.textContent = `${clamped} AIR LEFT`;
+        adjStatus.style.color = pct <= 30 ? '#ffe28c' : '#a9d2e0';
+      }
+    }
   }
 
   function updateBuoyHudUI(pod) {
@@ -1121,7 +1157,7 @@
     stageStars = [];
     titleOverlay.classList.add('hidden');
     clearOverlay.classList.add('hidden');
-    timeoutOverlay.classList.add('hidden');
+    loseOverlay.classList.add('hidden');
     victoryOverlay.classList.add('hidden');
     hud.classList.remove('hidden');
     controlPanel.classList.remove('hidden');
@@ -1129,14 +1165,36 @@
     loadStage(0, true);
   }
 
-  function triggerTimeOut() {
-    mode = 'timeout';
+  function triggerLose(reason) {
+    if (mode !== 'playing') return;
+    mode = 'lose';
+    lastResourceReason = reason;
+    holdDir = 0;
+    keys.clear();
+    btnFloat.classList.remove('held');
+    btnSink.classList.remove('held');
     Sound.hurt();
+
+    if (reason === 'hull') {
+      loseBadge.textContent = 'HULL BREACHED';
+      loseTitle.textContent = 'Pod Compromised!';
+      loseMessage.textContent = 'Your diving pod took critical impact or deep-water pressure damage before docking.';
+    } else if (reason === 'air') {
+      loseBadge.textContent = 'RESOURCE DEPLETED';
+      loseTitle.textContent = 'Buoyancy Air Empty!';
+      loseMessage.textContent = 'You ran out of buoyancy adjustments before all pods could reach their docks.';
+    } else {
+      loseBadge.textContent = 'TIME EXPIRED';
+      loseTitle.textContent = 'Out of Time!';
+      loseMessage.textContent = 'The countdown reached 00:00 before all pods docked.';
+    }
+
     const dockedCount = pods.filter((p) => p.docked).length;
-    timeoutLevel.textContent = `${stageIdx + 1} / ${STAGES.length}`;
-    timeoutDocked.textContent = `${dockedCount} / ${pods.length}`;
-    timeoutScore.textContent = String(totalScore + stageScore);
-    timeoutOverlay.classList.remove('hidden');
+    loseLevel.textContent = `${stageIdx + 1} / ${STAGES.length}`;
+    loseDocked.textContent = `${dockedCount} / ${pods.length}`;
+    loseAir.textContent = airMax === null ? '∞' : String(Math.max(0, Math.round(airRemaining)));
+    loseScore.textContent = String(totalScore + stageScore);
+    loseOverlay.classList.remove('hidden');
   }
 
   function triggerStageClear() {
@@ -1357,8 +1415,7 @@
       });
     }
     if (hull <= 0) {
-      showToast('Hull breached! Resetting stage...', 2.2);
-      loadStage(stageIdx, false);
+      triggerLose('hull');
     }
   }
 
@@ -1695,8 +1752,19 @@
       }
     }
     if (timeRemaining <= 0) {
-      triggerTimeOut();
+      triggerLose('timeout');
       return;
+    }
+
+    // Resource-depletion lose state with brief grace window so coasting pods can still dock
+    if (airMax !== null && airRemaining <= 0.001 && pods.some((p) => !p.docked)) {
+      airEmptyGrace += dt;
+      if (airEmptyGrace >= 4.0) {
+        triggerLose('air');
+        return;
+      }
+    } else {
+      airEmptyGrace = 0;
     }
 
     // Handle continuous buoyancy adjustments (keyboard + hold buttons)
@@ -3674,8 +3742,8 @@
       return;
     }
 
-    if (mode === 'timeout' && (e.code === 'Enter' || e.code === 'KeyR')) {
-      timeoutOverlay.classList.add('hidden');
+    if (mode === 'lose' && (e.code === 'Enter' || e.code === 'KeyR')) {
+      loseOverlay.classList.add('hidden');
       mode = 'playing';
       loadStage(stageIdx, false);
       Sound.click();
@@ -3815,8 +3883,13 @@
   btnReset.addEventListener('click', () => {
     Sound.unlock();
     Sound.click();
+    loseOverlay.classList.add('hidden');
+    clearOverlay.classList.add('hidden');
+    mode = 'playing';
     loadStage(stageIdx, false);
   });
+
+  btnRestartGame.addEventListener('click', startGame);
 
   startBtn.addEventListener('click', startGame);
 
@@ -3829,12 +3902,16 @@
     loadStage(stageIdx, false);
   });
 
-  btnTimeoutRetry.addEventListener('click', () => {
+  btnClearRestart.addEventListener('click', startGame);
+
+  btnLoseRetry.addEventListener('click', () => {
     Sound.click();
-    timeoutOverlay.classList.add('hidden');
+    loseOverlay.classList.add('hidden');
     mode = 'playing';
     loadStage(stageIdx, false);
   });
+
+  btnLoseRestart.addEventListener('click', startGame);
 
   btnNextStage.addEventListener('click', () => {
     Sound.click();
