@@ -301,7 +301,7 @@
       guided: false,
       currents: [
         { y1: WATER_Y, y2: 280, vx: 145, vy: 0 },
-        { y1: 298, y2: 472, vx: 112, vy: 0 },
+        { y1: 280, y2: 495, vx: 112, vy: 0 },
         { y1: 495, y2: FLOOR_Y, vx: 136, vy: 0 },
       ],
       obstacles: [
@@ -539,7 +539,6 @@
   let airRemaining = Infinity;
   let airEmptyGrace = 0; // brief grace window before failing when air depletes
   let outOfAirWarned = false;
-  let lastResourceReason = '';
   let hull = 3;
   const maxHull = 3;
   let showVectors = true;
@@ -592,7 +591,6 @@
   const keys = new Set();
   let holdDir = 0; // -1 float (lower density), +1 sink (raise density)
   let holdTrimDir = 0; // -1 left, +1 right via dedicated on-screen move buttons
-  let pointerWorld = { x: 0, y: 0, inside: false };
 
   // ---- Utility Helpers ----
   function clamp(v, lo, hi) {
@@ -994,7 +992,6 @@
     airRemaining = airMax === null ? Infinity : airMax;
     airEmptyGrace = 0;
     outOfAirWarned = false;
-    lastResourceReason = '';
     holdDir = 0;
     holdTrimDir = 0;
     keys.clear();
@@ -1394,7 +1391,6 @@
   function triggerLose(reason) {
     if (mode !== 'playing') return;
     mode = 'lose';
-    lastResourceReason = reason;
     holdDir = 0;
     keys.clear();
     btnFloat.classList.remove('held');
@@ -2164,8 +2160,17 @@
       pod.buoyForce = fluidDensity * subFrac;
       pod.buoyState = classifyBuoyancy(pod);
 
-      // Currents & bubble vents
-      const cur = subFrac > 0 ? getCurrentAt(pod.x, pod.y) : { vx: 0, vy: 0 };
+      // Currents & bubble vents (sheltered harbor docks calm nearby horizontal current!)
+      const rawCur = subFrac > 0 ? getCurrentAt(pod.x, pod.y) : { vx: 0, vy: 0 };
+      let dockShelter = 1.0;
+      for (const d of docks) {
+        if (d.occupiedBy !== null || d.type !== pod.type) continue;
+        const dd = Math.hypot(pod.x - d.x, pod.y - d.y);
+        if (dd < 92) {
+          dockShelter = Math.min(dockShelter, clamp((dd - 26) / 66, 0, 1));
+        }
+      }
+      const cur = { vx: rawCur.vx * dockShelter, vy: rawCur.vy };
       const relVx = pod.vx - cur.vx;
       const relVy = pod.vy;
 
@@ -2314,12 +2319,12 @@
         const dx = pod.x - d.x;
         const dy = pod.y - d.y;
         const dist = Math.hypot(dx, dy);
-        if (dist < 62) {
-          // Soft magnetic docking guide when close
-          pod.vx += (-dx * 4.5 - pod.vx * 2.5) * dt;
-          pod.vy += (-dy * 4.5 - pod.vy * 2.5) * dt;
+        if (dist < 84) {
+          // Responsive magnetic docking cradle so strong currents don't sweep pods past their goal
+          pod.vx += (-dx * 7.5 - pod.vx * 4.5) * dt;
+          pod.vy += (-dy * 7.5 - pod.vy * 4.5) * dt;
         }
-        if (dist < 30 && speed < 150) {
+        if (dist < 34 && speed < 175) {
           pod.docked = true;
           pod.dockTarget = d;
           d.occupiedBy = pod.id;
@@ -4345,7 +4350,6 @@
   canvas.addEventListener('pointerdown', (e) => {
     Sound.unlock();
     const w = clientToWorld(e.clientX, e.clientY);
-    pointerWorld = { ...w, inside: true };
     if (mode !== 'playing') return;
 
     // Click any pod directly to select it
