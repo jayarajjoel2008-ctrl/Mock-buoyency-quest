@@ -337,14 +337,20 @@
     },
   ];
 
-  // ---- Audio Synthesizer (Web Audio, zero external files) ----
+  // ---- Audio Synthesizer (Web Audio, zero external files, starts after user input) ----
   const Sound = (() => {
     let ctx = null;
+    let unlocked = false;
     let muted = false;
     let lastBlip = 0;
+    let lastPressureWarn = 0;
+    try {
+      muted = window.localStorage.getItem('ballastBay_muted') === '1';
+    } catch (_) {}
 
     function ensure() {
-      if (muted) return null;
+      // Strictly never create/start Web Audio before a real user gesture or while muted
+      if (!unlocked || muted) return null;
       if (!ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (AudioCtx) ctx = new AudioCtx();
@@ -357,7 +363,7 @@
 
     function tone(freq, endFreq, duration, type = 'sine', gainVal = 0.08, delay = 0) {
       const c = ensure();
-      if (!c) return;
+      if (!c) return false;
       const now = c.currentTime + delay;
       const osc = c.createOscillator();
       const g = c.createGain();
@@ -367,27 +373,61 @@
         osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
       }
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+      g.gain.linearRampToValueAtTime(gainVal, now + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(g);
       g.connect(c.destination);
       osc.start(now);
       osc.stop(now + duration + 0.02);
+      return true;
     }
 
     return {
-      unlock: ensure,
+      unlock() {
+        unlocked = true;
+        return ensure();
+      },
+      isUnlocked: () => unlocked,
       isMuted: () => muted,
-      toggleMute: () => {
+      toggleMute() {
         muted = !muted;
+        try {
+          window.localStorage.setItem('ballastBay_muted', muted ? '1' : '0');
+        } catch (_) {}
         return muted;
       },
+      // Buoyancy adjustment blip (distinct rising vs sinking pitch sweep)
       bubble(rising) {
         const now = performance.now();
         if (now - lastBlip < 95) return;
         lastBlip = now;
-        const base = rising ? 340 + Math.random() * 140 : 190 + Math.random() * 90;
-        tone(base, rising ? base * 1.45 : base * 0.72, 0.08, 'sine', 0.045);
+        const base = rising ? 360 + Math.random() * 110 : 210 + Math.random() * 60;
+        tone(base, rising ? base * 1.48 : base * 0.7, 0.08, 'sine', 0.045);
+      },
+      // Valid action chime (crisp ascending major third, distinct from warnings/completions)
+      validAction() {
+        tone(523.25, null, 0.09, 'sine', 0.055, 0);
+        tone(659.25, null, 0.14, 'triangle', 0.055, 0.055);
+      },
+      // Environment switch toggle (bright octave brass ping)
+      switchOn() {
+        tone(392, null, 0.11, 'triangle', 0.075, 0);
+        tone(783.99, null, 0.22, 'triangle', 0.075, 0.07);
+      },
+      // Warning cues (distinguishable urgent tone signatures)
+      warning(kind = 'air') {
+        if (kind === 'timer') {
+          tone(620, 465, 0.085, 'square', 0.032, 0);
+        } else if (kind === 'pressure') {
+          const now = performance.now();
+          if (now - lastPressureWarn < 1150) return;
+          lastPressureWarn = now;
+          tone(118, 92, 0.14, 'sawtooth', 0.045, 0);
+        } else {
+          // Low / empty air double-beep
+          tone(330, 270, 0.09, 'triangle', 0.06, 0);
+          tone(262, 210, 0.12, 'triangle', 0.06, 0.11);
+        }
       },
       splash() {
         tone(220, 95, 0.16, 'triangle', 0.06);
@@ -398,19 +438,27 @@
         tone(135, 65, 0.09, 'triangle', vol);
       },
       hurt() {
-        tone(190, 72, 0.22, 'sawtooth', 0.07);
+        tone(190, 72, 0.22, 'sawtooth', 0.065);
       },
+      // Pod docking completion chord (warm ascending triad)
       dock() {
-        tone(440, null, 0.24, 'triangle', 0.08, 0);
-        tone(554.37, null, 0.28, 'triangle', 0.08, 0.08);
-        tone(659.25, null, 0.42, 'sine', 0.09, 0.16);
+        tone(440, null, 0.22, 'triangle', 0.075, 0);
+        tone(554.37, null, 0.26, 'triangle', 0.075, 0.075);
+        tone(659.25, null, 0.38, 'sine', 0.085, 0.15);
       },
+      // Level completion fanfare (4-note major arpeggio + octave sparkle)
       stageClear() {
         const notes = [392, 493.88, 587.33, 783.99];
-        notes.forEach((n, i) => tone(n, null, 0.36, 'triangle', 0.08, i * 0.09));
+        notes.forEach((n, i) => tone(n, null, 0.34, 'triangle', 0.08, i * 0.085));
+        tone(1046.5, null, 0.42, 'sine', 0.05, 0.34);
+      },
+      // Final campaign victory flourish (5-note triumphant cadence)
+      victory() {
+        const notes = [392, 523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => tone(n, null, 0.4, 'triangle', 0.085, i * 0.095));
       },
       click() {
-        tone(520, 620, 0.055, 'sine', 0.04);
+        tone(520, 620, 0.05, 'sine', 0.035);
       },
     };
   })();
@@ -460,6 +508,10 @@
   const btnControls = document.getElementById('btnControls');
   const btnMute = document.getElementById('btnMute');
   const muteIcon = document.getElementById('muteIcon');
+  const muteLabel = document.getElementById('muteLabel');
+  const cueIndicator = document.getElementById('cueIndicator');
+  const cueIcon = document.getElementById('cueIcon');
+  const cueText = document.getElementById('cueText');
   const btnPause = document.getElementById('btnPause');
   const btnReset = document.getElementById('btnReset');
   const btnRestartGame = document.getElementById('btnRestartGame');
@@ -539,6 +591,10 @@
   let airRemaining = Infinity;
   let airEmptyGrace = 0; // brief grace window before failing when air depletes
   let outOfAirWarned = false;
+  let lowAirWarned = false;
+  let cueTimer = 0;
+  let cueFlash = 0;
+  let cueFlashColor = 'rgba(76, 247, 222, 0.45)';
   let hull = 3;
   const maxHull = 3;
   let showVectors = true;
@@ -776,6 +832,33 @@
     return { vx, vy };
   }
 
+  function triggerVisualCue(kind, icon, text, duration = 1.6) {
+    if (!cueIndicator || !cueIcon || !cueText) return;
+    cueIndicator.classList.remove('hidden', 'valid', 'warning', 'hurt', 'complete');
+    cueIndicator.classList.add(kind);
+    cueIcon.textContent = icon;
+    cueText.textContent = text;
+    cueTimer = duration;
+    if (kind === 'warning') {
+      cueFlash = 0.28;
+      cueFlashColor = 'rgba(255, 209, 102, 0.45)';
+    } else if (kind === 'complete') {
+      cueFlash = 0.34;
+      cueFlashColor = 'rgba(110, 247, 178, 0.42)';
+    } else if (kind === 'hurt') {
+      cueFlash = 0.36;
+      cueFlashColor = 'rgba(255, 107, 87, 0.48)';
+    }
+  }
+
+  function syncMuteUI() {
+    const m = Sound.isMuted();
+    muteIcon.textContent = m ? '🔇' : '🔊';
+    if (muteLabel) muteLabel.textContent = m ? 'Muted' : 'Sound';
+    btnMute.setAttribute('aria-pressed', m ? 'true' : 'false');
+    btnMute.classList.toggle('muted', m);
+  }
+
   function showToast(text, duration = 2.6) {
     toastText = text;
     toastTimer = duration;
@@ -992,6 +1075,7 @@
     airRemaining = airMax === null ? Infinity : airMax;
     airEmptyGrace = 0;
     outOfAirWarned = false;
+    lowAirWarned = false;
     holdDir = 0;
     holdTrimDir = 0;
     keys.clear();
@@ -1401,14 +1485,17 @@
       loseBadge.textContent = 'HULL BREACHED';
       loseTitle.textContent = 'Pod Compromised!';
       loseMessage.textContent = 'Your diving pod took critical impact or deep-water pressure damage before docking.';
+      triggerVisualCue('hurt', '✕', 'HULL BREACHED', 2.4);
     } else if (reason === 'air') {
       loseBadge.textContent = 'RESOURCE DEPLETED';
       loseTitle.textContent = 'Buoyancy Air Empty!';
       loseMessage.textContent = 'You ran out of buoyancy adjustments before all pods could reach their docks.';
+      triggerVisualCue('hurt', '✕', 'AIR DEPLETED', 2.4);
     } else {
       loseBadge.textContent = 'TIME EXPIRED';
       loseTitle.textContent = 'Out of Time!';
       loseMessage.textContent = 'The countdown reached 00:00 before all pods docked.';
+      triggerVisualCue('hurt', '✕', 'TIME EXPIRED', 2.4);
     }
 
     const dockedCount = pods.filter((p) => p.docked).length;
@@ -1452,9 +1539,10 @@
     stageStars[stageIdx] = stars;
     totalTime += stageTime;
     totalStars = stageStars.reduce((a, b) => a + (b || 0), 0);
-    Sound.stageClear();
 
     if (stageIdx >= STAGES.length - 1) {
+      Sound.victory();
+      triggerVisualCue('complete', '🏆', 'ALL 7 CLEAR!', 2.6);
       mode = 'victory';
       victoryScore.textContent = String(totalScore);
       victoryBest.textContent = String(bestScore);
@@ -1465,6 +1553,8 @@
       resize();
       victoryOverlay.classList.remove('hidden');
     } else {
+      Sound.stageClear();
+      triggerVisualCue('complete', '★', 'STAGE CLEAR!', 2.2);
       mode = 'clear';
       clearTitle.textContent = `${st.name} Cleared!`;
       clearScore.textContent = String(stageScore);
@@ -1622,6 +1712,7 @@
     hitFlash = 0.35;
     screenShake = 8;
     Sound.hurt();
+    triggerVisualCue('hurt', '⚠', 'HULL HIT!', 1.5);
     syncHud();
     for (let i = 0; i < 10; i++) {
       particles.push({
@@ -1726,7 +1817,8 @@
       if (!outOfAirWarned) {
         outOfAirWarned = true;
         showToast('Air reserve empty! Press R to retry Stage ' + (stageIdx + 1) + '.', 3.0);
-        Sound.hurt();
+        Sound.warning('air');
+        triggerVisualCue('warning', '⚠', 'AIR EMPTY', 2.4);
       }
       updateResourceUI();
       return 0;
@@ -1734,10 +1826,16 @@
     const maxAffordableDelta = airRemaining / RESOURCE_PER_DENSITY;
     const actualDelta = Math.sign(delta) * Math.min(Math.abs(delta), maxAffordableDelta);
     airRemaining = Math.max(0, airRemaining - Math.abs(actualDelta) * RESOURCE_PER_DENSITY);
+    if (!lowAirWarned && airRemaining > 0.001 && airRemaining / airMax <= 0.3) {
+      lowAirWarned = true;
+      Sound.warning('air');
+      triggerVisualCue('warning', '⚠', 'LOW AIR', 2.0);
+    }
     if (airRemaining <= 0.001 && !outOfAirWarned) {
       outOfAirWarned = true;
       showToast('Air reserve empty! Ride the currents or press R to retry.', 3.0);
-      Sound.hurt();
+      Sound.warning('air');
+      triggerVisualCue('warning', '⚠', 'AIR EMPTY', 2.4);
     }
     updateResourceUI();
     return actualDelta;
@@ -1795,7 +1893,8 @@
     pod.buoyState = classifyBuoyancy(pod);
     pod.valvePulse = 0.35;
     pod.valveDir = 0;
-    Sound.click();
+    Sound.validAction();
+    triggerVisualCue('valid', '●', 'NEUTRAL SET', 1.2);
     particles.push({
       kind: 'ring',
       x: pod.x,
@@ -1854,7 +1953,8 @@
     pod.buoyState = classifyBuoyancy(pod);
     pod.valvePulse = 0.35;
     pod.valveDir = vDir;
-    Sound.bubble(vDir <= 0);
+    Sound.validAction();
+    triggerVisualCue('valid', vDir < 0 ? '▲' : vDir > 0 ? '▼' : '●', label, 1.3);
     spawnFloatingText(pod.x, pod.y - pod.r - 18, `SPACE → ${label}`, color);
     particles.push({
       kind: 'ring',
@@ -1884,6 +1984,11 @@
     elapsed += dt;
 
     if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt);
+    if (cueFlash > 0) cueFlash = Math.max(0, cueFlash - dt);
+    if (cueTimer > 0) {
+      cueTimer = Math.max(0, cueTimer - dt);
+      if (cueTimer <= 0 && cueIndicator) cueIndicator.classList.add('hidden');
+    }
     if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 26);
     if (stageFade > 0) stageFade = Math.max(0, stageFade - dt * 1.45);
     if (bannerTimer > 0) bannerTimer = Math.max(0, bannerTimer - dt);
@@ -2028,11 +2133,12 @@
     stageTime += dt;
     timeRemaining = Math.max(0, timeRemaining - dt);
     updateTimerUI();
-    if (timeRemaining <= 5.05 && timeRemaining > 0) {
+    if (timeRemaining <= 5.0 && timeRemaining > 0) {
       const secCeil = Math.ceil(timeRemaining);
-      if (secCeil < lastCountdownBeep) {
+      if (secCeil >= 1 && secCeil <= 5 && secCeil < lastCountdownBeep) {
         lastCountdownBeep = secCeil;
-        Sound.click();
+        Sound.warning('timer');
+        triggerVisualCue('warning', '⏱', `00:0${secCeil} LEFT`, 0.9);
       }
     }
     if (timeRemaining <= 0) {
@@ -2141,6 +2247,12 @@
 
       if (st.pressureChallenge && !pod.docked && atm >= 3.25) {
         pod.pressureStress = Math.min(1, pod.pressureStress + dt * 0.16);
+        if (pod.pressureStress >= 0.4 && pod.pressureStress < 1) {
+          Sound.warning('pressure');
+          if (cueTimer <= 0.2) {
+            triggerVisualCue('warning', '⚠', `HIGH PRESSURE ${atm.toFixed(1)} atm`, 0.95);
+          }
+        }
         if (pod.pressureStress >= 1) {
           pod.pressureStress = 0.25;
           damageHull(pod.x, pod.y);
@@ -2294,7 +2406,8 @@
           sw.pressed = true;
           sw.flash = 0.8;
           stageScore += 200;
-          Sound.dock();
+          Sound.switchOn();
+          triggerVisualCue('valid', '⚡', `${sw.label} ON`, 1.6);
           spawnFloatingText(sw.x, sw.y - 26, '+200 · ' + sw.label + ' ON', sw.color);
           spawnCelebrationBurst(sw.x, sw.y, sw.color);
           if (sw.action === 'openGate') {
@@ -2332,6 +2445,7 @@
           spawnFloatingText(d.x, d.y - 30, '+500 DOCKED', POD_TYPES[pod.type].glow);
           spawnCelebrationBurst(d.x, d.y, POD_TYPES[pod.type].glow);
           Sound.dock();
+          triggerVisualCue('complete', '★', `${POD_TYPES[pod.type].name.toUpperCase()} DOCKED`, 1.7);
           syncHud();
           // Select next undocked pod automatically
           if (pods.some((p) => !p.docked)) {
@@ -2521,10 +2635,18 @@
       ctx.restore();
     }
 
-    // Brief damage flash
+    // Brief damage or visual sound-cue border flash
     if (hitFlash > 0) {
       ctx.fillStyle = `rgba(255, 95, 70, ${hitFlash * 0.45})`;
       ctx.fillRect(TANK_LEFT, 16, TANK_RIGHT - TANK_LEFT, WORLD_H - 32);
+    } else if (cueFlash > 0) {
+      ctx.save();
+      roundRectPath(ctx, TANK_LEFT, 16, TANK_RIGHT - TANK_LEFT, WORLD_H - 32, 22);
+      ctx.strokeStyle = cueFlashColor;
+      ctx.globalAlpha = clamp(cueFlash * 2.5, 0, 1);
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();
@@ -4260,6 +4382,7 @@
   window.addEventListener('resize', resize);
 
   window.addEventListener('keydown', (e) => {
+    Sound.unlock();
     if (
       ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Space', 'Tab'].includes(e.code)
     ) {
@@ -4457,7 +4580,12 @@
 
   function toggleMute() {
     const m = Sound.toggleMute();
-    muteIcon.textContent = m ? '🔇' : '🔊';
+    syncMuteUI();
+    triggerVisualCue('valid', m ? '🔇' : '🔊', m ? 'AUDIO MUTED' : 'AUDIO ON', 1.1);
+    if (!m) {
+      Sound.unlock();
+      Sound.validAction();
+    }
   }
 
   btnVectors.addEventListener('click', toggleVectors);
@@ -4543,6 +4671,7 @@
   btnPlayAgain.addEventListener('click', startGame);
 
   // ---- Boot & Single requestAnimationFrame Loop ----
+  syncMuteUI();
   resize();
   initAmbience();
   loadStage(0, false);

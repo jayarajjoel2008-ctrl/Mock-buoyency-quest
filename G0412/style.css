@@ -259,6 +259,62 @@ body {
   color: #a9f9ec;
 }
 
+.icon-btn.muted {
+  border-color: rgba(255, 166, 130, 0.55);
+  color: #ffd0bd;
+  background: rgba(88, 34, 28, 0.72);
+}
+
+/* ---------- Live Visual Sound-Cue Equivalent ---------- */
+.cue-indicator {
+  position: absolute;
+  top: 52px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: rgba(9, 32, 46, 0.88);
+  border: 1.5px solid rgba(121, 255, 234, 0.6);
+  color: #e9fbff;
+  box-shadow: 0 6px 20px rgba(2, 12, 20, 0.42);
+  pointer-events: none;
+  z-index: 15;
+  animation: cuePop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cue-indicator.valid {
+  border-color: #4cf7de;
+  color: #a7fff1;
+}
+
+.cue-indicator.warning {
+  border-color: #ffd166;
+  color: #ffe8a3;
+  box-shadow: 0 0 14px rgba(255, 209, 102, 0.45);
+}
+
+.cue-indicator.hurt {
+  border-color: #ff6b57;
+  color: #ffc2b8;
+  box-shadow: 0 0 16px rgba(255, 107, 87, 0.55);
+}
+
+.cue-indicator.complete {
+  border-color: #6ef7b2;
+  color: #d6ffea;
+  box-shadow: 0 0 18px rgba(110, 247, 178, 0.55);
+}
+
+@keyframes cuePop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 /* ---------- Bottom Control Panel ---------- */
 .control-panel {
   position: absolute;

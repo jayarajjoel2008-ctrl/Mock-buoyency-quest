@@ -57,8 +57,9 @@
         <button id="btnControls" class="icon-btn" type="button" title="Show control instructions (H)">
           <span aria-hidden="true">?</span> Controls
         </button>
-        <button id="btnMute" class="icon-btn" type="button" title="Toggle sound (M)">
+        <button id="btnMute" class="icon-btn" type="button" title="Toggle sound (M)" aria-pressed="false">
           <span id="muteIcon" aria-hidden="true">🔊</span>
+          <span id="muteLabel">Sound</span>
         </button>
         <button id="btnPause" class="icon-btn" type="button" title="Pause game (P or Esc)">
           <span aria-hidden="true">⏸</span> Pause
@@ -74,6 +75,12 @@
         </button>
       </div>
     </header>
+
+    <!-- Live Visual Cue Equivalent Badge (mirrors every Web Audio cue when muted or unmuted) -->
+    <div id="cueIndicator" class="cue-indicator hidden" role="status" aria-live="polite">
+      <span id="cueIcon" aria-hidden="true">✓</span>
+      <span id="cueText">READY</span>
+    </div>
 
     <!-- Bottom Buoyancy Control Console -->
     <section id="controlPanel" class="control-panel hidden" aria-label="Buoyancy controls">
