@@ -168,6 +168,19 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.hud-pill.sw-done {
+  border-color: rgba(110, 247, 178, 0.72);
+  color: #b8ffda;
+}
+
+.bd-row.cond-pass strong {
+  color: #6ef7b2;
+}
+
+.bd-row.cond-fail strong {
+  color: #ff9c8a;
+}
+
 .resource-track {
   display: inline-block;
   width: 58px;

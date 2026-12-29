@@ -44,6 +44,10 @@
           <span class="hud-label">DOCKED</span>
           <strong id="hudDocked">0 / 1</strong>
         </div>
+        <div class="hud-pill hidden" id="hudSwitchesPill" title="Mandatory environment switches">
+          <span class="hud-label">SW</span>
+          <strong id="hudSwitches">0 / 2</strong>
+        </div>
         <div class="hud-pill hull-pill" id="hudHull" title="Hull Integrity">
           <span class="hud-label">HULL</span>
           <span id="hullPips" class="hull-pips"></span>
@@ -332,6 +336,7 @@
             <strong id="loseScore">0</strong>
           </div>
         </div>
+        <div id="loseChecklist" class="score-breakdown" aria-label="Mandatory condition checklist"></div>
         <div class="btn-row">
           <button id="btnLoseMenu" class="secondary-btn" type="button">⌂ Menu</button>
           <button id="btnLoseRestart" class="secondary-btn" type="button">⟲ Restart</button>

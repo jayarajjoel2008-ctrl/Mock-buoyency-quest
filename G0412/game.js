@@ -544,6 +544,8 @@
   const hudResource = document.getElementById('hudResource');
   const hudScore = document.getElementById('hudScore');
   const hudDocked = document.getElementById('hudDocked');
+  const hudSwitchesPill = document.getElementById('hudSwitchesPill');
+  const hudSwitches = document.getElementById('hudSwitches');
   const hudTimePill = document.getElementById('hudTimePill');
   const hudTime = document.getElementById('hudTime');
   const hullPips = document.getElementById('hullPips');
@@ -616,6 +618,7 @@
   const loseDocked = document.getElementById('loseDocked');
   const loseAir = document.getElementById('loseAir');
   const loseScore = document.getElementById('loseScore');
+  const loseChecklist = document.getElementById('loseChecklist');
   const btnLoseRetry = document.getElementById('btnLoseRetry');
   const btnLoseRestart = document.getElementById('btnLoseRestart');
   const btnLoseMenu = document.getElementById('btnLoseMenu');
@@ -649,6 +652,7 @@
   let airEmptyGrace = 0; // brief grace window before failing when air depletes
   let outOfAirWarned = false;
   let lowAirWarned = false;
+  let resultLocked = false; // Guarantees strictly ONE result overlay per stage attempt
   let cueTimer = 0;
   let cueFlash = 0;
   let cueFlashColor = 'rgba(76, 247, 222, 0.45)';
@@ -1210,6 +1214,7 @@
     airEmptyGrace = 0;
     outOfAirWarned = false;
     lowAirWarned = false;
+    resultLocked = false;
     invalidCueTimer = 0;
     if (controlPanel) controlPanel.classList.remove('invalid-cue');
     holdDir = 0;
@@ -1422,6 +1427,16 @@
     hudStageName.textContent = STAGES[stageIdx].name;
     const dockedCount = pods.filter((p) => p.docked).length;
     hudDocked.textContent = `${dockedCount} / ${pods.length}`;
+    if (hudSwitchesPill && hudSwitches) {
+      if (switches.length > 0) {
+        const swDone = switches.filter((sw) => sw.pressed).length;
+        hudSwitchesPill.classList.remove('hidden');
+        hudSwitchesPill.classList.toggle('sw-done', swDone === switches.length);
+        hudSwitches.textContent = `${swDone} / ${switches.length}`;
+      } else {
+        hudSwitchesPill.classList.add('hidden');
+      }
+    }
     hudScore.textContent = String(totalScore + stageScore);
     updateTimerUI();
     updateResourceUI();
@@ -1610,41 +1625,139 @@
     loadStage(0, true);
   }
 
+  function evaluateMandatoryConditions() {
+    const dockedCount = pods.filter((p) => p.docked).length;
+    const totalPods = pods.length;
+    const allPodsDocked = totalPods > 0 && dockedCount === totalPods;
+    const switchesDone = switches.filter((sw) => sw.pressed).length;
+    const totalSwitches = switches.length;
+    const missingSwitches = switches.filter((sw) => !sw.pressed).map((sw) => sw.label);
+    const allSwitchesPressed = totalSwitches === 0 || missingSwitches.length === 0;
+    const hasTimeLeft = timeRemaining > 0;
+    const hasHullLeft = hull > 0;
+    const withinAirCap = airMax === null || airRemaining >= -0.001;
+    const allPassed = allPodsDocked && allSwitchesPressed && hasTimeLeft && hasHullLeft && withinAirCap;
+    return {
+      allPodsDocked,
+      dockedCount,
+      totalPods,
+      allSwitchesPressed,
+      switchesDone,
+      totalSwitches,
+      missingSwitches,
+      hasTimeLeft,
+      hasHullLeft,
+      withinAirCap,
+      allPassed,
+    };
+  }
+
+  function renderLoseChecklist(cond, reason) {
+    if (!loseChecklist) return;
+    const rows = [
+      {
+        ok: cond.allPodsDocked,
+        label: 'Pods Docked',
+        val: `${cond.dockedCount} / ${cond.totalPods}`,
+      },
+    ];
+    if (cond.totalSwitches > 0) {
+      rows.push({
+        ok: cond.allSwitchesPressed,
+        label: 'Mandatory Switches',
+        val: cond.allSwitchesPressed
+          ? `${cond.switchesDone} / ${cond.totalSwitches} ON`
+          : `${cond.switchesDone} / ${cond.totalSwitches} (missing: ${cond.missingSwitches.join(', ')})`,
+      });
+    }
+    rows.push({
+      ok: reason !== 'air' && cond.withinAirCap,
+      label: airMax === null ? 'Buoyancy Resource' : `Air Cap (max ${airMax})`,
+      val: airMax === null
+        ? '∞ Unlimited'
+        : `${Math.max(0, Math.round(airRemaining))} / ${airMax}${reason === 'air' ? ' EMPTY' : ''}`,
+    });
+    rows.push({
+      ok: cond.hasHullLeft,
+      label: 'Hull Integrity',
+      val: `${hull} / ${maxHull}${cond.hasHullLeft ? '' : ' BREACHED'}`,
+    });
+    rows.push({
+      ok: cond.hasTimeLeft,
+      label: 'Countdown Timer',
+      val: cond.hasTimeLeft ? formatTime(timeRemaining) : '00:00 EXPIRED',
+    });
+
+    loseChecklist.innerHTML = rows
+      .map(
+        (r) =>
+          `<div class="bd-row ${r.ok ? 'cond-pass' : 'cond-fail'}"><span>${r.ok ? '✓' : '✕'} ${r.label}</span><strong>${r.val}</strong></div>`
+      )
+      .join('');
+  }
+
   function triggerLose(reason) {
-    if (mode !== 'playing') return;
+    if (resultLocked || mode !== 'playing') return;
+    resultLocked = true;
     mode = 'lose';
+    hideAllOverlays();
     holdDir = 0;
+    holdTrimDir = 0;
     keys.clear();
     btnFloat.classList.remove('held');
     btnSink.classList.remove('held');
+    btnLeft.classList.remove('held');
+    btnRight.classList.remove('held');
     Sound.hurt();
+
+    const cond = evaluateMandatoryConditions();
+    const missingSwSuffix = !cond.allSwitchesPressed
+      ? ` Mandatory switch(es) still OFF: ${cond.missingSwitches.join(', ')}.`
+      : '';
 
     if (reason === 'hull') {
       loseBadge.textContent = 'HULL BREACHED';
       loseTitle.textContent = 'Pod Compromised!';
-      loseMessage.textContent = 'Your diving pod took critical impact or deep-water pressure damage before docking.';
+      loseMessage.textContent = `Critical impact or crush pressure breached the hull.${missingSwSuffix}`;
       triggerVisualCue('hurt', '✕', 'HULL BREACHED', 2.4);
     } else if (reason === 'air') {
       loseBadge.textContent = 'RESOURCE DEPLETED';
       loseTitle.textContent = 'Buoyancy Air Empty!';
-      loseMessage.textContent = 'You ran out of buoyancy adjustments before all pods could reach their docks.';
+      loseMessage.textContent = cond.allPodsDocked && !cond.allSwitchesPressed
+        ? `Pod docked, but air ran out before activating mandatory switch(es): ${cond.missingSwitches.join(', ')}.`
+        : `Air reserve (${airMax}) ran out before all mandatory objectives completed.${missingSwSuffix}`;
       triggerVisualCue('hurt', '✕', 'AIR DEPLETED', 2.4);
     } else {
       loseBadge.textContent = 'TIME EXPIRED';
       loseTitle.textContent = 'Out of Time!';
-      loseMessage.textContent = 'The countdown reached 00:00 before all pods docked.';
+      loseMessage.textContent = cond.allPodsDocked && !cond.allSwitchesPressed
+        ? `Pod docked, but time expired before activating mandatory switch(es): ${cond.missingSwitches.join(', ')}.`
+        : `Countdown hit 00:00 with objectives incomplete.${missingSwSuffix}`;
       triggerVisualCue('hurt', '✕', 'TIME EXPIRED', 2.4);
     }
 
-    const dockedCount = pods.filter((p) => p.docked).length;
     loseLevel.textContent = `${stageIdx + 1} / ${STAGES.length}`;
-    loseDocked.textContent = `${dockedCount} / ${pods.length}`;
+    loseDocked.textContent = `${cond.dockedCount} / ${cond.totalPods}`;
     loseAir.textContent = airMax === null ? '∞' : String(Math.max(0, Math.round(airRemaining)));
     loseScore.textContent = String(totalScore + stageScore);
+    renderLoseChecklist(cond, reason);
     loseOverlay.classList.remove('hidden');
   }
 
   function triggerStageClear() {
+    if (resultLocked || mode !== 'playing') return;
+    const cond = evaluateMandatoryConditions();
+    if (!cond.allPassed) {
+      if (cond.allPodsDocked && !cond.allSwitchesPressed) {
+        const list = cond.missingSwitches.join(', ');
+        showToast(`Mandatory switch(es) required: ${list}`, 3.0);
+        triggerInvalidAction(`MISSING SWITCH: ${list}`);
+      }
+      return;
+    }
+
+    resultLocked = true;
+    hideAllOverlays();
     const st = STAGES[stageIdx];
     const objScore = stageScore;
     const levelBase = (stageIdx + 1) * 300;
@@ -2585,6 +2698,9 @@
             showToast('Geyser ON & upper current boosted! Ride straight into the dock.', 3.2);
           }
           syncHud();
+          if (evaluateMandatoryConditions().allPassed) {
+            triggerStageClear();
+          }
         }
       }
 
@@ -2609,7 +2725,7 @@
           Sound.dock();
           triggerVisualCue('complete', '★', `${POD_TYPES[pod.type].name.toUpperCase()} DOCKED`, 1.7);
           syncHud();
-          // Select next undocked pod automatically
+          // Select next undocked pod automatically or run final victory check
           if (pods.some((p) => !p.docked)) {
             if (pod.id === activePodIdx) selectNextActivePod();
           } else {
