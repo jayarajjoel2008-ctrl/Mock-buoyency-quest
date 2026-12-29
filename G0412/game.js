@@ -284,6 +284,7 @@
   const podSelector = document.getElementById('podSelector');
   const densitySlider = document.getElementById('densitySlider');
   const fluidMarker = document.getElementById('fluidMarker');
+  const buoyStateBadge = document.getElementById('buoyStateBadge');
   const podDensityVal = document.getElementById('podDensityVal');
   const waterDensityVal = document.getElementById('waterDensityVal');
 
@@ -714,27 +715,48 @@
       occupiedBy: null,
       pulse: Math.random() * Math.PI * 2,
     }));
-    pods = st.pods.map((p, idx) => ({
-      id: idx,
-      type: p.type,
-      x: p.x,
-      y: p.y,
-      vx: 0,
-      vy: 0,
-      r: p.r,
-      density: p.density,
-      wasSubmerged: p.y > WATER_Y,
-      docked: false,
-      dockProgress: 0,
-      dockTarget: null,
-      tilt: 0,
-      tiltV: 0,
-      hurtCooldown: 0,
-      buoyForce: 0,
-      gravForce: 0,
-      localFluid: getLocalWaterDensity(p.y),
-      submergedFrac: 1,
-    }));
+    pods = st.pods.map((p, idx) => {
+      const localFluid = getLocalWaterDensity(p.y);
+      const diff = localFluid - p.density;
+      return {
+        id: idx,
+        type: p.type,
+        x: p.x,
+        y: p.y,
+        vx: 0,
+        vy: 0,
+        prevVx: 0,
+        r: p.r,
+        density: p.density,
+        wasSubmerged: p.y > WATER_Y,
+        wasInBrine: st.brineY !== null && p.y > st.brineY,
+        docked: false,
+        dockProgress: 0,
+        dockTarget: null,
+        tilt: 0,
+        tiltV: 0,
+        sloshAngle: 0,
+        sloshV: 0,
+        squash: 0,
+        propPhase: 0,
+        trimDir: 0,
+        valvePulse: 0,
+        valveDir: 0,
+        hurtCooldown: 0,
+        buoyForce: localFluid,
+        gravForce: p.density,
+        netForce: diff,
+        buoyState: Math.abs(diff) <= 0.045 ? 'neutral' : diff > 0 ? 'positive' : 'negative',
+        localFluid,
+        submergedFrac: 1,
+        wake: [],
+        internalBubbles: [
+          { x: -0.32, y: 0.25, r: 0.06, spd: 0.55 },
+          { x: 0.14, y: 0.52, r: 0.05, spd: 0.42 },
+          { x: 0.36, y: 0.1, r: 0.04, spd: 0.68 },
+        ],
+      };
+    });
 
     activePodIdx = 0;
     buildObstacleDetails();
@@ -813,6 +835,15 @@
     }
   }
 
+  function updateBuoyStateUI(pod) {
+    if (!pod || !buoyStateBadge) return;
+    buoyStateBadge.classList.remove('positive', 'neutral', 'negative');
+    buoyStateBadge.classList.add(pod.buoyState);
+    if (pod.buoyState === 'positive') buoyStateBadge.textContent = '▲ POSITIVE';
+    else if (pod.buoyState === 'negative') buoyStateBadge.textContent = '▼ NEGATIVE';
+    else buoyStateBadge.textContent = '● NEUTRAL';
+  }
+
   function syncControlPanel() {
     const pod = pods[activePodIdx];
     if (!pod) return;
@@ -821,6 +852,7 @@
     waterDensityVal.textContent = pod.localFluid.toFixed(2);
     const pct = ((pod.localFluid - MIN_DENSITY) / (MAX_DENSITY - MIN_DENSITY)) * 100;
     fluidMarker.style.left = `${clamp(pct, 0, 100)}%`;
+    updateBuoyStateUI(pod);
     updatePodSelectorUI();
   }
 
@@ -983,22 +1015,87 @@
     }
   }
 
+  function classifyBuoyancy(pod) {
+    const diff = pod.buoyForce - pod.gravForce;
+    pod.netForce = diff;
+    if (Math.abs(diff) <= 0.045) return 'neutral';
+    return diff > 0 ? 'positive' : 'negative';
+  }
+
+  function spawnSiltPuff(x, y, count = 6) {
+    for (let i = 0; i < count; i++) {
+      if (particles.length > 290) return;
+      particles.push({
+        kind: 'silt',
+        x: x + (Math.random() - 0.5) * 24,
+        y: y - Math.random() * 4,
+        vx: (Math.random() - 0.5) * 65,
+        vy: -14 - Math.random() * 34,
+        r: 3 + Math.random() * 4.5,
+        life: 0.65 + Math.random() * 0.55,
+        maxLife: 1.2,
+        color: 'rgba(204, 178, 122, 0.62)',
+      });
+    }
+  }
+
+  function spawnHaloclineRing(x, y) {
+    particles.push({
+      kind: 'ring',
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      r: 10,
+      life: 0.65,
+      maxLife: 0.65,
+      color: '#ffe588',
+    });
+    for (let i = 0; i < 8; i++) {
+      spawnBubble(
+        x + (Math.random() - 0.5) * 34,
+        y + (Math.random() - 0.5) * 6,
+        (Math.random() - 0.5) * 40,
+        -25 - Math.random() * 25,
+        2.2 + Math.random() * 2.2,
+        'rgba(255, 232, 148, 0.85)'
+      );
+    }
+  }
+
   function adjustActivePodDensity(delta) {
     const pod = pods[activePodIdx];
     if (!pod || pod.docked || mode !== 'playing') return;
     const prev = pod.density;
     pod.density = clamp(pod.density + delta, MIN_DENSITY, MAX_DENSITY);
+    pod.buoyState = classifyBuoyancy(pod);
     if (Math.abs(pod.density - prev) > 0.0005) {
       const rising = delta < 0;
+      pod.valvePulse = 0.22;
+      pod.valveDir = rising ? -1 : 1;
       Sound.bubble(rising);
-      if (Math.random() < 0.65) {
-        spawnBubble(
-          pod.x + (Math.random() - 0.5) * pod.r * 0.9,
-          rising ? pod.y + pod.r * 0.5 : pod.y - pod.r * 0.6,
-          pod.vx * 0.25,
-          rising ? -28 : -58,
-          2 + Math.random() * 2.8
-        );
+      if (Math.random() < 0.78) {
+        if (rising) {
+          // Expanding air valve pushes buoyant bubbles out of bottom ballast keel
+          spawnBubble(
+            pod.x + (Math.random() - 0.5) * pod.r * 0.65,
+            pod.y + pod.r * 0.82,
+            pod.vx * 0.25 + (Math.random() - 0.5) * 28,
+            -38 - Math.random() * 35,
+            2.2 + Math.random() * 2.8,
+            'rgba(182, 255, 245, 0.88)'
+          );
+        } else {
+          // Flooding ballast vents tiny trapped air out top snorkel hatch
+          spawnBubble(
+            pod.x + (Math.random() - 0.5) * pod.r * 0.4,
+            pod.y - pod.r * 0.92,
+            pod.vx * 0.25 + (Math.random() - 0.5) * 24,
+            -70 - Math.random() * 40,
+            2.0 + Math.random() * 2.6,
+            'rgba(255, 210, 190, 0.85)'
+          );
+        }
       }
     }
     syncControlPanel();
@@ -1008,7 +1105,21 @@
     const pod = pods[activePodIdx];
     if (!pod || pod.docked || mode !== 'playing') return;
     pod.density = clamp(pod.localFluid, MIN_DENSITY, MAX_DENSITY);
+    pod.buoyState = 'neutral';
+    pod.valvePulse = 0.35;
+    pod.valveDir = 0;
     Sound.click();
+    particles.push({
+      kind: 'ring',
+      x: pod.x,
+      y: pod.y,
+      vx: 0,
+      vy: 0,
+      r: pod.r * 0.8,
+      life: 0.5,
+      maxLife: 0.5,
+      color: '#ffd166',
+    });
     for (let i = 0; i < 6; i++) {
       spawnBubble(
         pod.x + (Math.random() - 0.5) * pod.r,
@@ -1094,18 +1205,30 @@
       if (c.vx < 0 && m.x < TANK_LEFT - m.len) m.x = TANK_RIGHT + m.len;
     }
 
-    // Title attract mode gently bobs pods
+    // Title attract mode gently cycles positive, neutral & negative buoyancy
     if (mode === 'title') {
       updateWaves(dt);
       const demo = pods[0];
       if (demo) {
-        demo.density = 0.96 + Math.sin(elapsed * 0.85) * 0.34;
-        demo.y = 390 + Math.sin(elapsed * 0.85 - 0.6) * 145;
-        demo.x = 590 + Math.sin(elapsed * 0.36) * 280;
-        demo.tilt = Math.cos(elapsed * 0.85) * 0.1;
+        const wave = Math.sin(elapsed * 0.85);
+        demo.density = 1.0 + wave * 0.36;
+        demo.y = 390 + Math.sin(elapsed * 0.85 - 0.6) * 135;
+        demo.x = 590 + Math.sin(elapsed * 0.36) * 260;
+        demo.vx = Math.cos(elapsed * 0.36) * 94;
+        demo.vy = Math.cos(elapsed * 0.85 - 0.6) * 115;
+        demo.tilt = clamp(demo.vx * 0.0014, -0.18, 0.18);
+        demo.sloshAngle = Math.sin(elapsed * 1.4) * 0.18;
         demo.submergedFrac = 1;
         demo.localFluid = 1.0;
-        if (Math.random() < dt * 8) {
+        demo.buoyForce = 1.0;
+        demo.gravForce = demo.density;
+        demo.buoyState = classifyBuoyancy(demo);
+        demo.propPhase += dt * 7;
+        demo.wake.push({ x: demo.x, y: demo.y, life: 0.65, maxLife: 0.65, r: demo.r * 0.52 });
+        if (demo.wake.length > 26) demo.wake.shift();
+        for (const w of demo.wake) w.life -= dt;
+        demo.wake = demo.wake.filter((w) => w.life > 0);
+        if (Math.random() < dt * 9) {
           spawnBubble(demo.x + (Math.random() - 0.5) * 18, demo.y + demo.r * 0.6, 0, -45, 2.5);
         }
       }
@@ -1131,9 +1254,25 @@
       adjustActivePodDensity(inputDir * BALLAST_RATE * dt);
     }
 
+    // Gentle lateral trim thruster on active pod (A/D or Left/Right)
+    let trimInput = 0;
+    if (keys.has('ArrowLeft') || keys.has('KeyA')) trimInput -= 1;
+    if (keys.has('ArrowRight') || keys.has('KeyD')) trimInput += 1;
+
     // Integrate each pod with Archimedes' buoyancy + fluid drag + currents
-    for (const pod of pods) {
+    for (let pIdx = 0; pIdx < pods.length; pIdx++) {
+      const pod = pods[pIdx];
       if (pod.hurtCooldown > 0) pod.hurtCooldown = Math.max(0, pod.hurtCooldown - dt);
+      if (pod.valvePulse > 0) pod.valvePulse = Math.max(0, pod.valvePulse - dt);
+
+      // Update internal bubbles floating inside glass ballast belly
+      for (const ib of pod.internalBubbles) {
+        ib.y -= ib.spd * dt;
+        if (ib.y < -0.65) {
+          ib.y = 0.72;
+          ib.x = (Math.random() - 0.5) * 0.78;
+        }
+      }
 
       if (pod.docked && pod.dockTarget) {
         pod.x = lerp(pod.x, pod.dockTarget.x, dt * 6);
@@ -1141,21 +1280,43 @@
         pod.vx *= 0.85;
         pod.vy *= 0.85;
         pod.tilt = lerp(pod.tilt, 0, dt * 6);
+        pod.sloshAngle = lerp(pod.sloshAngle, 0, dt * 6);
+        pod.squash = lerp(pod.squash, 0, dt * 8);
+        pod.trimDir = 0;
+        pod.buoyState = 'neutral';
         pod.dockProgress = Math.min(1, pod.dockProgress + dt * 2.5);
+        pod.wake = [];
         continue;
       }
 
       const surfY = waterSurfaceY(pod.x);
-      const top = pod.y - pod.r;
       const bottom = pod.y + pod.r;
       const subFrac = clamp((bottom - surfY) / (2 * pod.r), 0, 1);
       pod.submergedFrac = subFrac;
 
       const isSub = subFrac > 0.08;
-      if (isSub !== pod.wasSubmerged && Math.abs(pod.vy) > 40) {
-        splashAt(pod.x, clamp(pod.vy * 0.45, -180, 180));
+      if (isSub !== pod.wasSubmerged && Math.abs(pod.vy) > 36) {
+        splashAt(pod.x, clamp(pod.vy * 0.48, -190, 190));
       }
       pod.wasSubmerged = isSub;
+
+      // Gentle surface meniscus ripples while floating near the waterline
+      if (subFrac > 0.12 && subFrac < 0.88 && Math.random() < dt * 8) {
+        const idx = clamp(
+          Math.round(((pod.x - TANK_LEFT) / (TANK_RIGHT - TANK_LEFT)) * (WAVE_NODES - 1)),
+          1,
+          WAVE_NODES - 2
+        );
+        waveV[idx] += pod.vy * 0.08 + Math.sin(elapsed * 5 + pIdx) * 1.4;
+      }
+
+      // Detect crossing the dense brine halocline interface
+      const st = STAGES[stageIdx];
+      const inBrine = st.brineY !== null && pod.y > st.brineY;
+      if (inBrine !== pod.wasInBrine) {
+        spawnHaloclineRing(pod.x, st.brineY);
+      }
+      pod.wasInBrine = inBrine;
 
       // Fluid density at pod center
       const fluidDensity = subFrac > 0 ? getLocalWaterDensity(pod.y) : 0.0012;
@@ -1169,13 +1330,14 @@
       const ayGrav = GRAVITY;
       pod.gravForce = pod.density; // normalized for visual force arrow
       pod.buoyForce = fluidDensity * subFrac;
+      pod.buoyState = classifyBuoyancy(pod);
 
       // Currents & bubble vents
       const cur = subFrac > 0 ? getCurrentAt(pod.x, pod.y) : { vx: 0, vy: 0 };
       const relVx = pod.vx - cur.vx;
       const relVy = pod.vy;
 
-      // Fluid drag proportional to submerged fraction
+      // Fluid drag proportional to submerged fraction (water resists motion realistically)
       const dragLin = 0.2 + subFrac * 2.45;
       const dragQuad = subFrac * 0.0032;
       const axDrag = -(relVx * dragLin + relVx * Math.abs(relVx) * dragQuad);
@@ -1183,8 +1345,34 @@
 
       const ayVent = subFrac * cur.vy;
 
-      pod.vx += axDrag * dt;
-      pod.vy += (ayGrav + ayBuoy + ayDrag + ayVent) * dt;
+      // Active pod lateral trim propulsion (gentle — currents remain king!)
+      let axTrim = 0;
+      if (pIdx === activePodIdx && trimInput !== 0) {
+        axTrim = trimInput * (subFrac > 0.1 ? 265 : 90);
+        pod.trimDir = trimInput;
+        pod.propPhase += dt * 24;
+        if (subFrac > 0.25 && Math.random() < dt * 22) {
+          spawnBubble(
+            pod.x - trimInput * (pod.r + 7),
+            pod.y + (Math.random() - 0.5) * 8,
+            -trimInput * (35 + Math.random() * 25),
+            -18 - Math.random() * 20,
+            1.6 + Math.random() * 1.8
+          );
+        }
+      } else {
+        pod.trimDir = 0;
+        pod.propPhase += dt * (2 + Math.abs(pod.vx) * 0.06);
+      }
+
+      // Subtle weightless micro-bob when in neutral buoyancy
+      const neutralBob = pod.buoyState === 'neutral' && subFrac > 0.85
+        ? Math.sin(elapsed * 2.4 + pIdx * 1.9) * 14
+        : 0;
+
+      const prevVx = pod.vx;
+      pod.vx += (axDrag + axTrim) * dt;
+      pod.vy += (ayGrav + ayBuoy + ayDrag + ayVent + neutralBob) * dt;
 
       // Clamp maximum velocity for clean, forgiving feel
       const speed = Math.hypot(pod.vx, pod.vy);
@@ -1194,14 +1382,44 @@
         pod.vy *= s;
       }
 
+      const ax = (pod.vx - prevVx) / Math.max(0.001, dt);
+      pod.prevVx = prevVx;
+
       pod.x += pod.vx * dt;
       pod.y += pod.vy * dt;
 
-      // Gentle sway/tilt based on horizontal acceleration
-      const targetTilt = clamp(pod.vx * 0.0016, -0.24, 0.24);
+      // Gentle sway/tilt based on horizontal velocity + trim thrust
+      const targetTilt = clamp(pod.vx * 0.0016 + pod.trimDir * 0.06, -0.26, 0.26);
       pod.tiltV += (targetTilt - pod.tilt) * 28 * dt;
       pod.tiltV *= Math.pow(0.84, dt * 60);
       pod.tilt += pod.tiltV * dt;
+
+      // Realistic sloshing physics for internal ballast water driven by horizontal acceleration
+      const sloshTarget = clamp(-ax * 0.0012 - pod.tilt * 0.65, -0.42, 0.42);
+      pod.sloshV += (sloshTarget - pod.sloshAngle) * 34 * dt;
+      pod.sloshV *= Math.pow(0.88, dt * 60);
+      pod.sloshAngle = clamp(pod.sloshAngle + pod.sloshV * dt, -0.48, 0.48);
+
+      // Subtle hydrodynamic squash/stretch proportional to vertical surge speed
+      const targetSquash = clamp((Math.abs(pod.vy) - 45) * 0.00028, 0, 0.065);
+      pod.squash = lerp(pod.squash, targetSquash, dt * 10);
+
+      // Hydrodynamic slipstream wake trail behind moving pods
+      if (subFrac > 0.25 && speed > 32) {
+        const lastW = pod.wake[pod.wake.length - 1];
+        if (!lastW || Math.hypot(pod.x - lastW.x, pod.y - lastW.y) > 10) {
+          pod.wake.push({
+            x: pod.x,
+            y: pod.y,
+            life: 0.72,
+            maxLife: 0.72,
+            r: pod.r * clamp(0.35 + speed / 420, 0.35, 0.78),
+          });
+          if (pod.wake.length > 24) pod.wake.shift();
+        }
+      }
+      for (const w of pod.wake) w.life -= dt;
+      if (pod.wake.length > 0) pod.wake = pod.wake.filter((w) => w.life > 0);
 
       // Keep inside tank walls and seabed floor
       if (pod.x - pod.r < TANK_LEFT) {
@@ -1215,9 +1433,12 @@
       if (pod.y + pod.r > FLOOR_Y) {
         pod.y = FLOOR_Y - pod.r;
         if (pod.vy > 0) {
+          if (pod.vy > 55) spawnSiltPuff(pod.x, FLOOR_Y, Math.min(10, Math.round(pod.vy * 0.04)));
           if (pod.vy > 85) Sound.bump(pod.vy);
           pod.vy = -pod.vy * 0.22;
           pod.vx *= 0.9;
+        } else if (Math.abs(pod.vx) > 45 && Math.random() < dt * 8) {
+          spawnSiltPuff(pod.x, FLOOR_Y, 1);
         }
       }
       if (pod.y - pod.r < 28) {
@@ -1325,12 +1546,13 @@
     updateWaves(dt);
     updateParticles(dt);
 
-    // Keep gauge water-density marker synced smoothly
+    // Keep gauge water-density & buoyancy state badge synced smoothly
     const ap = pods[activePodIdx];
     if (ap) {
       waterDensityVal.textContent = ap.localFluid.toFixed(2);
       const pct = ((ap.localFluid - MIN_DENSITY) / (MAX_DENSITY - MIN_DENSITY)) * 100;
       fluidMarker.style.left = `${clamp(pct, 0, 100)}%`;
+      updateBuoyStateUI(ap);
     }
   }
 
@@ -1351,6 +1573,14 @@
         p.y += p.vy * dt;
         p.x += (p.vx + Math.sin(elapsed * 6 + i) * 14) * dt;
         if (p.y < WATER_Y + 2) p.life = 0;
+      } else if (p.kind === 'silt') {
+        p.vx *= 0.94;
+        p.vy = lerp(p.vy, 10, dt * 3);
+        p.r += dt * 4.5;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+      } else if (p.kind === 'ring') {
+        p.r += dt * 78;
       } else if (p.kind === 'spark') {
         p.vx *= 0.94;
         p.vy *= 0.94;
@@ -2242,32 +2472,112 @@
       const p = pods[i];
       const meta = POD_TYPES[p.type];
       const isSelected = mode === 'playing' && i === activePodIdx && !p.docked;
+      const stateColor = p.buoyState === 'positive'
+        ? '#4cf7de'
+        : p.buoyState === 'negative'
+          ? '#ff8e6b'
+          : '#ffd166';
+
+      // Smooth hydrodynamic wake trail rendered behind the pod
+      if (p.wake && p.wake.length > 1) {
+        ctx.save();
+        for (let wi = 0; wi < p.wake.length; wi++) {
+          const wk = p.wake[wi];
+          const a = clamp(wk.life / wk.maxLife, 0, 1);
+          ctx.strokeStyle = `rgba(210, 250, 255, ${a * 0.24})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(wk.x, wk.y, wk.r * (1.28 - a * 0.45), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       ctx.save();
       ctx.translate(p.x, p.y);
 
-      // Selection reticle ring
+      // Selection reticle ring colored subtly by buoyancy state
       if (isSelected) {
         ctx.save();
-        ctx.strokeStyle = meta.rim;
+        ctx.strokeStyle = stateColor;
+        ctx.globalAlpha = 0.85;
         ctx.lineWidth = 2.5;
-        ctx.setLineDash([7, 6]);
-        ctx.rotate(elapsed * 0.8);
+        ctx.setLineDash([8, 6]);
+        ctx.rotate(elapsed * (p.buoyState === 'positive' ? 1.15 : p.buoyState === 'negative' ? -1.15 : 0.3));
         ctx.beginPath();
-        ctx.arc(0, 0, p.r + 10, 0, Math.PI * 2);
+        ctx.arc(0, 0, p.r + 11, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
+      // Apply pod tilt + subtle hydrodynamic squash/stretch during vertical surges
       ctx.rotate(p.tilt);
+      ctx.scale(1 - p.squash * 0.55, 1 + p.squash);
 
-      // Soft ambient shadow/glow
-      const halo = ctx.createRadialGradient(0, 0, p.r * 0.5, 0, 0, p.r + 14);
+      // Soft ambient buoyancy aura glow
+      const halo = ctx.createRadialGradient(0, 0, p.r * 0.55, 0, 0, p.r + 16);
       halo.addColorStop(0, `${meta.glow}44`);
       halo.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(0, 0, p.r + 14, 0, Math.PI * 2);
+      ctx.arc(0, 0, p.r + 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Side hydroplane stabilizer fins pitching with vertical velocity
+      const finPitch = clamp(p.vy * 0.0022, -0.35, 0.35);
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(side * (p.r - 1), 2);
+        ctx.rotate(side * finPitch);
+        ctx.fillStyle = meta.shellDark;
+        ctx.beginPath();
+        ctx.moveTo(0, -4);
+        ctx.lineTo(side * 10, -2);
+        ctx.lineTo(side * 8, 5);
+        ctx.lineTo(0, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = meta.rim;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Tiny stern brass trim propeller spinning with movement/thrust
+      const propSide = p.trimDir !== 0 ? -p.trimDir : (p.vx >= 0 ? -1 : 1);
+      ctx.save();
+      ctx.translate(propSide * (p.r + 4), 1);
+      ctx.fillStyle = '#c89b45';
+      ctx.fillRect(propSide < 0 ? -4 : 0, -2.5, 4, 5);
+      const bladeSpan = 6 + Math.abs(Math.sin(p.propPhase)) * 5;
+      ctx.strokeStyle = '#f5d98a';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(propSide * 5, -bladeSpan);
+      ctx.lineTo(propSide * 5, bladeSpan);
+      ctx.stroke();
+      ctx.restore();
+
+      // Bottom brass ballast keel / air intake nozzle
+      ctx.fillStyle = p.valvePulse > 0 && p.valveDir < 0 ? '#6efce7' : meta.shellDark;
+      roundRectPath(ctx, -9, p.r - 4, 18, 8, 3);
+      ctx.fill();
+      ctx.strokeStyle = meta.rim;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Top pressure hatch / snorkel valve + glowing buoyancy beacon light
+      ctx.fillStyle = meta.shellDark;
+      roundRectPath(ctx, -10, -p.r - 5, 20, 9, 4);
+      ctx.fill();
+      ctx.strokeStyle = meta.rim;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = stateColor;
+      ctx.beginPath();
+      ctx.arc(0, -p.r - 8, 3.8, 0, Math.PI * 2);
       ctx.fill();
 
       // Outer brass/painted hull ring
@@ -2280,7 +2590,7 @@
       ctx.arc(0, 0, p.r, 0, Math.PI * 2);
       ctx.fill();
 
-      // Inner cutaway glass ballast chamber — shows exact water fill!
+      // Inner cutaway glass ballast chamber — shows sloshing internal water fill!
       const innerR = p.r * 0.72;
       ctx.save();
       ctx.beginPath();
@@ -2288,25 +2598,54 @@
       ctx.clip();
 
       // Air pocket background (light cyan air)
-      ctx.fillStyle = 'rgba(232, 251, 255, 0.9)';
+      const airGrad = ctx.createLinearGradient(0, -innerR, 0, innerR);
+      airGrad.addColorStop(0, 'rgba(244, 253, 255, 0.96)');
+      airGrad.addColorStop(1, 'rgba(196, 236, 246, 0.85)');
+      ctx.fillStyle = airGrad;
       ctx.fillRect(-innerR, -innerR, innerR * 2, innerR * 2);
 
-      // Internal ballast water level mapped cleanly from density
+      // Rotate internal water level by slosh physics spring angle
+      ctx.save();
+      ctx.rotate(p.sloshAngle);
       const fillFrac = clamp((p.density - MIN_DENSITY) / (MAX_DENSITY - MIN_DENSITY), 0.06, 0.95);
       const waterTop = innerR - fillFrac * (innerR * 2);
-      ctx.fillStyle = '#0f6a8c';
+      const wGrad = ctx.createLinearGradient(0, waterTop, 0, innerR + 6);
+      wGrad.addColorStop(0, '#1aa5c7');
+      wGrad.addColorStop(1, '#094361');
+      ctx.fillStyle = wGrad;
       ctx.beginPath();
-      ctx.moveTo(-innerR, innerR + 4);
-      ctx.lineTo(-innerR, waterTop);
-      ctx.quadraticCurveTo(0, waterTop + Math.sin(elapsed * 5 + i) * 3, innerR, waterTop);
-      ctx.lineTo(innerR, innerR + 4);
+      ctx.moveTo(-innerR - 10, innerR + 14);
+      ctx.lineTo(-innerR - 10, waterTop);
+      ctx.quadraticCurveTo(0, waterTop + Math.sin(elapsed * 6 + i) * 2.5, innerR + 10, waterTop);
+      ctx.lineTo(innerR + 10, innerR + 14);
       ctx.closePath();
       ctx.fill();
 
-      // Specular glass sheen
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      // Bright meniscus line on internal ballast water surface
+      ctx.strokeStyle = 'rgba(206, 250, 255, 0.85)';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.ellipse(-innerR * 0.35, -innerR * 0.4, innerR * 0.32, innerR * 0.16, -0.5, 0, Math.PI * 2);
+      ctx.moveTo(-innerR - 8, waterTop);
+      ctx.quadraticCurveTo(0, waterTop + Math.sin(elapsed * 6 + i) * 2.5, innerR + 8, waterTop);
+      ctx.stroke();
+
+      // Tiny bubbles rising inside the water chamber
+      ctx.fillStyle = 'rgba(224, 252, 255, 0.65)';
+      for (const ib of p.internalBubbles) {
+        const bx = ib.x * innerR;
+        const by = ib.y * innerR;
+        if (by > waterTop + 2) {
+          ctx.beginPath();
+          ctx.arc(bx, by, ib.r * innerR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // Specular glass sheen
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(-innerR * 0.36, -innerR * 0.42, innerR * 0.32, innerR * 0.16, -0.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -2325,25 +2664,31 @@
         ctx.fill();
       }
 
-      // Live density numeral tucked cleanly beneath pod when not docked
+      // Reset transform for crisp diegetic label + force arrows
+      ctx.scale(1 / (1 - p.squash * 0.55), 1 / (1 + p.squash));
       ctx.rotate(-p.tilt);
+
       if (mode === 'playing' && !p.docked) {
-        ctx.fillStyle = 'rgba(7, 26, 38, 0.72)';
-        roundRectPath(ctx, -22, p.r + 6, 44, 16, 8);
+        const tag = p.buoyState === 'positive' ? '▲ POS' : p.buoyState === 'negative' ? '▼ NEG' : '● NEU';
+        ctx.fillStyle = 'rgba(7, 26, 38, 0.78)';
+        roundRectPath(ctx, -40, p.r + 10, 80, 17, 8.5);
         ctx.fill();
-        ctx.fillStyle = '#f2fcff';
-        ctx.font = 'bold 10.5px "Segoe UI", system-ui, sans-serif';
+        ctx.strokeStyle = `${stateColor}aa`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = stateColor;
+        ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(p.density.toFixed(2), 0, p.r + 14);
+        ctx.fillText(`ρ${p.density.toFixed(2)} · ${tag}`, 0, p.r + 18.5);
       }
 
       // Diegetic Archimedes Force Vectors (Fb upward vs Fg downward)
       if (showVectors && isSelected && mode === 'playing') {
         const fbLen = Math.min(64, p.buoyForce * 38);
         const fgLen = Math.min(64, p.gravForce * 38);
-        drawForceArrow(p.r + 18, 0, -fbLen, '#45f5de', 'Fb');
-        drawForceArrow(-p.r - 18, 0, fgLen, '#ff8e6e', 'Fg');
+        drawForceArrow(p.r + 22, 0, -fbLen, '#45f5de', 'Fb');
+        drawForceArrow(-p.r - 22, 0, fgLen, '#ff8e6e', 'Fg');
       }
 
       ctx.restore();
@@ -2382,9 +2727,9 @@
     for (const p of particles) {
       const alpha = clamp(p.life / p.maxLife, 0, 1);
       ctx.globalAlpha = alpha;
-      if (p.kind === 'bubble') {
+      if (p.kind === 'bubble' || p.kind === 'ring') {
         ctx.strokeStyle = p.color;
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = p.kind === 'ring' ? 2.4 * alpha + 0.6 : 1.4;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.stroke();
@@ -2491,7 +2836,7 @@
   window.addEventListener('resize', resize);
 
   window.addEventListener('keydown', (e) => {
-    if (['ArrowUp', 'ArrowDown', 'Space', 'Tab'].includes(e.code)) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) {
       e.preventDefault();
     }
     keys.add(e.code);
@@ -2562,8 +2907,22 @@
     const val = parseFloat(densitySlider.value);
     const delta = val - pod.density;
     pod.density = clamp(val, MIN_DENSITY, MAX_DENSITY);
+    pod.gravForce = pod.density;
+    pod.buoyState = classifyBuoyancy(pod);
     podDensityVal.textContent = pod.density.toFixed(2);
-    if (Math.abs(delta) > 0.008) Sound.bubble(delta < 0);
+    updateBuoyStateUI(pod);
+    if (Math.abs(delta) > 0.008) {
+      pod.valvePulse = 0.2;
+      pod.valveDir = delta < 0 ? -1 : 1;
+      Sound.bubble(delta < 0);
+      spawnBubble(
+        pod.x + (Math.random() - 0.5) * pod.r * 0.5,
+        delta < 0 ? pod.y + pod.r * 0.8 : pod.y - pod.r * 0.9,
+        pod.vx * 0.2,
+        delta < 0 ? -36 : -62,
+        2.1
+      );
+    }
   });
 
   function bindHoldButton(btn, dir) {
