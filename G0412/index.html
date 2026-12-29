@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ballast Bay — G0412 Buoyancy Quest</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" aria-label="Ballast Bay buoyancy physics game"></canvas>
+
+    <!-- Compact Top HUD -->
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-group">
+        <div class="hud-pill level-pill">
+          <span class="hud-label">STAGE</span>
+          <strong id="hudStage">1 / 5</strong>
+        </div>
+        <div class="hud-pill stage-name-pill">
+          <span id="hudStageName">Surface Drift</span>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">DOCKED</span>
+          <strong id="hudDocked">0 / 1</strong>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">TIME</span>
+          <strong id="hudTime">00:00</strong>
+        </div>
+        <div class="hud-pill hull-pill" id="hudHull" title="Hull Integrity">
+          <span class="hud-label">HULL</span>
+          <span id="hullPips" class="hull-pips"></span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <button id="btnVectors" class="icon-btn active" type="button" title="Toggle force arrows (V)">
+          <span aria-hidden="true">⇅</span> Forces
+        </button>
+        <button id="btnMute" class="icon-btn" type="button" title="Toggle sound (M)">
+          <span id="muteIcon" aria-hidden="true">🔊</span>
+        </button>
+        <button id="btnReset" class="icon-btn" type="button" title="Reset stage (R)">
+          <span aria-hidden="true">↺</span> Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- Bottom Buoyancy Control Console -->
+    <section id="controlPanel" class="control-panel hidden" aria-label="Buoyancy controls">
+      <div id="podSelector" class="pod-selector" aria-label="Select salvage pod"></div>
+
+      <div class="ballast-controls">
+        <button id="btnFloat" class="valve-btn float-btn" type="button" title="Pump air in / Float (W or Up)">
+          ▲ FLOAT
+        </button>
+
+        <div class="density-gauge">
+          <div class="gauge-top">
+            <span class="gauge-tag float-tag">BUOYANT</span>
+            <span class="gauge-readout">
+              POD ρ <strong id="podDensityVal">1.00</strong>
+              <span class="gauge-sep">·</span>
+              WATER ρ <strong id="waterDensityVal">1.00</strong>
+            </span>
+            <span class="gauge-tag sink-tag">HEAVY</span>
+          </div>
+          <div class="slider-wrap">
+            <div id="fluidMarker" class="fluid-marker" title="Local water density"></div>
+            <input
+              id="densitySlider"
+              type="range"
+              min="0.50"
+              max="1.65"
+              step="0.01"
+              value="1.00"
+              aria-label="Pod density (buoyancy ballast)"
+            />
+          </div>
+        </div>
+
+        <button id="btnNeutral" class="valve-btn neutral-btn" type="button" title="Match local water density (Space)">
+          ● NEUTRAL
+        </button>
+
+        <button id="btnSink" class="valve-btn sink-btn" type="button" title="Flood ballast / Sink (S or Down)">
+          ▼ SINK
+        </button>
+      </div>
+
+      <div class="key-hints">
+        <span><kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> Ballast</span>
+        <span><kbd>Space</kbd> Neutral</span>
+        <span><kbd>Tab</kbd> Pod</span>
+        <span><kbd>R</kbd> Reset</span>
+      </div>
+    </section>
+
+    <!-- Title / Start Overlay -->
+    <div id="titleOverlay" class="overlay">
+      <div class="overlay-card title-card">
+        <div class="badge">G0412 · PHYSICS QUEST</div>
+        <h1>Ballast Bay</h1>
+        <p class="subtitle">
+          Tune each pod's buoyancy to sink or rise into ocean currents and guide it safely to its matching dock.
+        </p>
+
+        <div class="legend-row">
+          <div class="legend-item">
+            <span class="dot dot-float"></span>
+            <span>Pump Air → <strong>Float Up</strong></span>
+          </div>
+          <div class="legend-item">
+            <span class="dot dot-neutral"></span>
+            <span>Match Water → <strong>Hover</strong></span>
+          </div>
+          <div class="legend-item">
+            <span class="dot dot-sink"></span>
+            <span>Flood Ballast → <strong>Sink Deep</strong></span>
+          </div>
+        </div>
+
+        <button id="startBtn" class="primary-btn" type="button">
+          <span class="play-icon" aria-hidden="true">▶</span> Start Game
+        </button>
+
+        <div class="mini-tip">Scroll wheel or drag slider · Hold ↑ / ↓ · Click any pod to control</div>
+      </div>
+    </div>
+
+    <!-- Stage Clear Overlay -->
+    <div id="clearOverlay" class="overlay hidden">
+      <div class="overlay-card compact-card">
+        <div class="badge success-badge">STAGE CLEAR</div>
+        <h2 id="clearTitle">Harbor Secured</h2>
+        <div class="stat-row">
+          <div class="stat-box">
+            <span class="stat-label">Time</span>
+            <strong id="clearTime">00:18</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Hull</span>
+            <strong id="clearHull">3 / 3</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Rating</span>
+            <strong id="clearStars">★★★</strong>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btnReplayStage" class="secondary-btn" type="button">↺ Replay</button>
+          <button id="btnNextStage" class="primary-btn" type="button">Next Stage →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory Overlay -->
+    <div id="victoryOverlay" class="overlay hidden">
+      <div class="overlay-card compact-card">
+        <div class="badge gold-badge">ALL 5 STAGES COMPLETE</div>
+        <h2>Master Tidewright!</h2>
+        <p class="subtitle">Every salvage pod is safely locked inside Ballast Bay.</p>
+        <div class="stat-row">
+          <div class="stat-box">
+            <span class="stat-label">Total Time</span>
+            <strong id="victoryTime">01:42</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Total Stars</span>
+            <strong id="victoryStars">15 / 15</strong>
+          </div>
+        </div>
+        <button id="btnPlayAgain" class="primary-btn" type="button">▶ Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
