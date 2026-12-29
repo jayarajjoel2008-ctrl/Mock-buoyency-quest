@@ -52,7 +52,7 @@
     },
   };
 
-  // ---- 7 Handcrafted Single-Screen Stages ----
+  // ---- 8 Handcrafted Single-Screen Stages ----
   const STAGES = [
     {
       name: 'Surface Drift',
@@ -333,7 +333,59 @@
         { type: 'cobalt', x: 125, y: 390, r: 24, density: 1.08 },
         { type: 'pearl', x: 145, y: 580, r: 24, density: 1.44 },
       ],
-      tip: 'Final Challenge! Combine switches, pressure depths, moving platforms & currents.',
+      tip: 'Combine switches, pressure depths, moving platforms & currents to reach Level 8!',
+    },
+    {
+      name: 'Maelstrom Finale',
+      objective: 'Hit both switches, brave abyssal pressure & moving locks with 3 pods.',
+      completion: 'Dock all 3/3 pods inside the final harbor bays.',
+      brineY: 485,
+      brineDensity: 1.44,
+      pressureChallenge: true,
+      depthZones: [
+        { name: 'SHALLOWS', y1: WATER_Y, y2: 290, density: 1.00, atm: 1.2, tint: 'rgba(64, 232, 245, 0.04)', danger: false },
+        { name: 'THERMOCLINE', y1: 290, y2: 485, density: 1.18, atm: 2.6, tint: 'rgba(56, 138, 224, 0.12)', danger: false },
+        { name: 'ABYSS', y1: 485, y2: FLOOR_Y, density: 1.44, atm: 4.2, tint: 'rgba(224, 96, 68, 0.16)', danger: true },
+      ],
+      parTime: 70,
+      timeLimit: 155,
+      airLimit: 240,
+      guided: false,
+      currents: [
+        { y1: WATER_Y, y2: 290, vx: 150, vy: 0 },
+        { y1: 290, y2: 485, vx: 118, vy: 0 },
+        { y1: 485, y2: FLOOR_Y, vx: 140, vy: 0 },
+      ],
+      obstacles: [
+        { x: 520, y: WATER_Y - 12, w: 60, h: 118, moss: false },
+        { x: 905, y: 274, w: 271, h: 28, moss: true },
+        { x: 905, y: 462, w: 271, h: 28, moss: true },
+      ],
+      vents: [
+        { id: 'vent8', x: 455, y: 648, w: 66, topY: 195, power: 590, active: false },
+      ],
+      gates: [
+        { id: 'lock8', mode: 'switch', x: 865, y: 302, closedY: 302, openY: 140, w: 34, h: 160, open: false, openProgress: 0 },
+        { mode: 'oscillate', x: 645, w: 34, h: 158, minY: WATER_Y + 4, maxY: FLOOR_Y - 162, speed: 1.12, phase: 0.7 },
+      ],
+      platforms: [
+        { axis: 'x', x: 410, y: 462, w: 145, h: 26, minPos: 350, maxPos: 470, speed: 1.0, phase: 0.4 },
+      ],
+      switches: [
+        { id: 'sw8Gate', x: 295, y: 212, r: 26, color: '#f5b942', label: 'MID GATE', action: 'openGate', targetId: 'lock8', pressed: false },
+        { id: 'sw8Vent', x: 310, y: 580, r: 26, color: '#2dd4bf', label: 'SURGE', action: 'boostFlow', targetId: 'vent8', boostCurrentIdx: 1, boostVx: 160, pressed: false },
+      ],
+      docks: [
+        { type: 'amber', x: 1042, y: 208, w: 118, h: 98 },
+        { type: 'coral', x: 1042, y: 378, w: 118, h: 98 },
+        { type: 'pearl', x: 1042, y: 566, w: 118, h: 98 },
+      ],
+      pods: [
+        { type: 'amber', x: 115, y: 210, r: 24, density: 0.72 },
+        { type: 'coral', x: 125, y: 382, r: 24, density: 1.14 },
+        { type: 'pearl', x: 145, y: 580, r: 24, density: 1.48 },
+      ],
+      tip: 'Grand Finale! Unlock MID GATE with Amber, trigger SURGE with Pearl, and dock all 3!',
     },
   ];
 
@@ -1542,7 +1594,7 @@
 
     if (stageIdx >= STAGES.length - 1) {
       Sound.victory();
-      triggerVisualCue('complete', '🏆', 'ALL 7 CLEAR!', 2.6);
+      triggerVisualCue('complete', '🏆', 'ALL 8 CLEAR!', 2.6);
       mode = 'victory';
       victoryScore.textContent = String(totalScore);
       victoryBest.textContent = String(bestScore);
