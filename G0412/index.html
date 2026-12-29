@@ -15,19 +15,34 @@
     <header id="hud" class="hud hidden" aria-live="polite">
       <div class="hud-group">
         <div class="hud-pill level-pill">
-          <span class="hud-label">STAGE</span>
+          <span class="hud-label">LEVEL</span>
           <strong id="hudStage">1 / 5</strong>
         </div>
         <div class="hud-pill stage-name-pill">
           <span id="hudStageName">Surface Drift</span>
         </div>
-        <div class="hud-pill">
-          <span class="hud-label">DOCKED</span>
-          <strong id="hudDocked">0 / 1</strong>
+        <div class="hud-pill buoy-pill neutral" id="hudBuoyPill" title="Current buoyancy level">
+          <span class="hud-label">BUOY</span>
+          <strong id="hudBuoyLevel">0%</strong>
+        </div>
+        <div class="hud-pill resource-pill" id="hudResourcePill" title="Buoyancy Air/Ballast Resource">
+          <span class="hud-label">AIR</span>
+          <span class="resource-track">
+            <span id="resourceBar" class="resource-fill"></span>
+          </span>
+          <strong id="hudResource">∞</strong>
+        </div>
+        <div class="hud-pill score-pill">
+          <span class="hud-label">SCORE</span>
+          <strong id="hudScore">0</strong>
         </div>
         <div class="hud-pill">
           <span class="hud-label">TIME</span>
           <strong id="hudTime">00:00</strong>
+        </div>
+        <div class="hud-pill">
+          <span class="hud-label">DOCKED</span>
+          <strong id="hudDocked">0 / 1</strong>
         </div>
         <div class="hud-pill hull-pill" id="hudHull" title="Hull Integrity">
           <span class="hud-label">HULL</span>
@@ -138,12 +153,16 @@
         <h2 id="clearTitle">Harbor Secured</h2>
         <div class="stat-row">
           <div class="stat-box">
+            <span class="stat-label">Score</span>
+            <strong id="clearScore">0</strong>
+          </div>
+          <div class="stat-box">
             <span class="stat-label">Time</span>
             <strong id="clearTime">00:18</strong>
           </div>
           <div class="stat-box">
-            <span class="stat-label">Hull</span>
-            <strong id="clearHull">3 / 3</strong>
+            <span class="stat-label">Air Left</span>
+            <strong id="clearAir">∞</strong>
           </div>
           <div class="stat-box">
             <span class="stat-label">Rating</span>
@@ -164,6 +183,10 @@
         <h2>Master Tidewright!</h2>
         <p class="subtitle">Every salvage pod is safely locked inside Ballast Bay.</p>
         <div class="stat-row">
+          <div class="stat-box">
+            <span class="stat-label">Total Score</span>
+            <strong id="victoryScore">0</strong>
+          </div>
           <div class="stat-box">
             <span class="stat-label">Total Time</span>
             <strong id="victoryTime">01:42</strong>

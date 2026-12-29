@@ -17,6 +17,7 @@
   const MIN_DENSITY = 0.50;
   const MAX_DENSITY = 1.65;
   const BALLAST_RATE = 0.58; // density units per second while holding float/sink
+  const RESOURCE_PER_DENSITY = 40; // air/ballast units spent per 1.00 density change
   const WAVE_NODES = 48;
 
   // ---- Color Palette for Pod Types ----
@@ -58,6 +59,8 @@
       brineY: null,
       brineDensity: 1.0,
       parTime: 18,
+      airLimit: null, // Unlimited air on guided beginner stage
+      guided: true,
       currents: [
         { y1: WATER_Y, y2: 300, vx: 160, vy: 0 },
         { y1: 455, y2: FLOOR_Y, vx: -28, vy: 0 },
@@ -68,21 +71,24 @@
       ],
       vents: [],
       gates: [],
+      switches: [],
       docks: [
         { type: 'amber', x: 1020, y: 500, w: 124, h: 106 },
       ],
       pods: [
         { type: 'amber', x: 145, y: 590, r: 27, density: 1.28 },
       ],
-      tip: 'Pump air in to float into the upper current, then flood ballast to drop into the dock.',
+      tip: 'Level 1 Guide: Hold W / ↑ to float up, ride the current, then hold S / ↓ to dock!',
     },
     {
-      name: 'Counter-Current',
+      name: 'Floodgate Circuit',
       brineY: null,
       brineDensity: 1.0,
-      parTime: 28,
+      parTime: 30,
+      airLimit: 65, // Strict buoyancy resource limit!
+      guided: false,
       currents: [
-        { y1: WATER_Y, y2: 280, vx: 165, vy: 0 },
+        { y1: WATER_Y, y2: 278, vx: 45, vy: 0 },
         { y1: 318, y2: 462, vx: -155, vy: 0 },
         { y1: 502, y2: FLOOR_Y, vx: 155, vy: 0 },
       ],
@@ -90,21 +96,31 @@
         { x: TANK_LEFT, y: 462, w: 836, h: 40, moss: true },
         { x: 340, y: 278, w: 836, h: 40, moss: true },
       ],
-      vents: [],
-      gates: [],
+      vents: [
+        { id: 'geyserB', x: 175, y: 462, w: 74, topY: 165, power: 590, active: false },
+      ],
+      gates: [
+        { id: 'gateA', mode: 'switch', x: 540, y: 318, closedY: 318, openY: 172, w: 38, h: 144, open: false, openProgress: 0 },
+      ],
+      switches: [
+        { id: 'swGate', x: 700, y: 585, r: 28, color: '#f5b942', label: 'GATE A', action: 'openGate', targetId: 'gateA', pressed: false },
+        { id: 'swGeyser', x: 195, y: 390, r: 28, color: '#2dd4bf', label: 'GEYSER', action: 'boostFlow', targetId: 'geyserB', boostCurrentIdx: 0, boostVx: 175, pressed: false },
+      ],
       docks: [
         { type: 'coral', x: 1010, y: 204, w: 126, h: 106 },
       ],
       pods: [
         { type: 'coral', x: 140, y: 585, r: 26, density: 1.25 },
       ],
-      tip: 'Ride each current layer through the S-curve by tuning your buoyancy carefully.',
+      tip: 'Strict Air Limit (65)! Hit both switches to open Gate A & trigger the geyser.',
     },
     {
       name: 'Twin Ballast',
       brineY: null,
       brineDensity: 1.0,
       parTime: 36,
+      airLimit: 180,
+      guided: false,
       currents: [
         { y1: WATER_Y, y2: 295, vx: 145, vy: 0 },
         { y1: 325, y2: 505, vx: -92, vy: 0 },
@@ -115,9 +131,10 @@
         { x: 880, y: 285, w: 296, h: 40, moss: true },
       ],
       vents: [
-        { x: 392, y: 648, w: 66, topY: 185, power: 540 },
+        { x: 392, y: 648, w: 66, topY: 185, power: 540, active: true },
       ],
       gates: [],
+      switches: [],
       docks: [
         { type: 'cobalt', x: 1020, y: 224, w: 122, h: 102 },
         { type: 'coral', x: 1020, y: 575, w: 122, h: 102 },
@@ -133,6 +150,8 @@
       brineY: 435,
       brineDensity: 1.38,
       parTime: 28,
+      airLimit: 120,
+      guided: false,
       currents: [
         { y1: WATER_Y, y2: 300, vx: -72, vy: 0 },
         { y1: 310, y2: 472, vx: 148, vy: 0 },
@@ -145,6 +164,7 @@
       ],
       vents: [],
       gates: [],
+      switches: [],
       docks: [
         { type: 'pearl', x: 1038, y: 575, w: 126, h: 106 },
       ],
@@ -158,6 +178,8 @@
       brineY: 505,
       brineDensity: 1.34,
       parTime: 52,
+      airLimit: 240,
+      guided: false,
       currents: [
         { y1: WATER_Y, y2: 285, vx: 148, vy: 0 },
         { y1: 295, y2: 495, vx: 112, vy: 0 },
@@ -168,11 +190,12 @@
         { x: 895, y: 462, w: 281, h: 28, moss: true },
       ],
       vents: [
-        { x: 350, y: 648, w: 68, topY: 180, power: 560 },
+        { x: 350, y: 648, w: 68, topY: 180, power: 560, active: true },
       ],
       gates: [
-        { x: 560, w: 36, h: 168, minY: WATER_Y + 4, maxY: FLOOR_Y - 172, speed: 0.92, phase: 0 },
+        { mode: 'oscillate', x: 560, w: 36, h: 168, minY: WATER_Y + 4, maxY: FLOOR_Y - 172, speed: 0.92, phase: 0 },
       ],
+      switches: [],
       docks: [
         { type: 'amber', x: 1035, y: 212, w: 118, h: 98 },
         { type: 'cobalt', x: 1035, y: 380, w: 118, h: 98 },
@@ -277,6 +300,12 @@
 
   const hudStage = document.getElementById('hudStage');
   const hudStageName = document.getElementById('hudStageName');
+  const hudBuoyPill = document.getElementById('hudBuoyPill');
+  const hudBuoyLevel = document.getElementById('hudBuoyLevel');
+  const hudResourcePill = document.getElementById('hudResourcePill');
+  const resourceBar = document.getElementById('resourceBar');
+  const hudResource = document.getElementById('hudResource');
+  const hudScore = document.getElementById('hudScore');
   const hudDocked = document.getElementById('hudDocked');
   const hudTime = document.getElementById('hudTime');
   const hullPips = document.getElementById('hullPips');
@@ -302,9 +331,11 @@
   const btnPlayAgain = document.getElementById('btnPlayAgain');
 
   const clearTitle = document.getElementById('clearTitle');
+  const clearScore = document.getElementById('clearScore');
   const clearTime = document.getElementById('clearTime');
-  const clearHull = document.getElementById('clearHull');
+  const clearAir = document.getElementById('clearAir');
   const clearStars = document.getElementById('clearStars');
+  const victoryScore = document.getElementById('victoryScore');
   const victoryTime = document.getElementById('victoryTime');
   const victoryStars = document.getElementById('victoryStars');
 
@@ -314,8 +345,13 @@
   let elapsed = 0;
   let stageTime = 0;
   let totalTime = 0;
+  let totalScore = 0;
+  let stageScore = 0;
   let totalStars = 0;
   let stageStars = [];
+  let airMax = null; // null = unlimited (Level 1), number = strict budget
+  let airRemaining = Infinity;
+  let outOfAirWarned = false;
   let hull = 3;
   const maxHull = 3;
   let showVectors = true;
@@ -331,6 +367,8 @@
   let currents = [];
   let vents = [];
   let gates = [];
+  let switches = [];
+  let floatingTexts = [];
   let particles = [];
   let streamMotes = [];
   let kelpBlades = [];
@@ -476,9 +514,10 @@
         vy += c.vy;
       }
     }
-    // Add rising bubble vents
+    // Add rising bubble vents (skip inactive switch-controlled vents)
     for (let i = 0; i < vents.length; i++) {
       const v = vents[i];
+      if (v.active === false) continue;
       if (x >= v.x - v.w * 0.5 && x <= v.x + v.w * 0.5 && y <= v.y && y >= v.topY) {
         const heightFrac = 1 - (v.y - y) / (v.y - v.topY);
         vy -= v.power * (0.45 + 0.55 * heightFrac);
@@ -695,21 +734,28 @@
     stageIdx = clamp(index, 0, STAGES.length - 1);
     const st = STAGES[stageIdx];
     stageTime = 0;
+    stageScore = 0;
+    airMax = st.airLimit !== undefined ? st.airLimit : null;
+    airRemaining = airMax === null ? Infinity : airMax;
+    outOfAirWarned = false;
     hull = maxHull;
     hitFlash = 0;
     screenShake = 0;
     particles = [];
+    floatingTexts = [];
     waveY.fill(0);
     waveV.fill(0);
 
     currents = st.currents.map((c) => ({ ...c }));
     obstacles = st.obstacles.map((o) => ({ ...o }));
-    vents = st.vents.map((v) => ({ ...v }));
+    vents = st.vents.map((v) => ({ active: true, ...v }));
     gates = st.gates.map((g) => ({
+      mode: 'oscillate',
       ...g,
-      y: (g.minY + g.maxY) * 0.5,
+      y: g.mode === 'switch' ? g.closedY : (g.minY + g.maxY) * 0.5,
       vy: 0,
     }));
+    switches = (st.switches || []).map((s) => ({ ...s, pressed: false, flash: 0 }));
     docks = st.docks.map((d) => ({
       ...d,
       occupiedBy: null,
@@ -820,12 +866,44 @@
     }
   }
 
+  function spawnFloatingText(x, y, text, color = '#ffe38e') {
+    floatingTexts.push({ x, y, text, color, life: 1.05, maxLife: 1.05 });
+  }
+
+  function updateResourceUI() {
+    if (airMax === null) {
+      hudResource.textContent = '∞';
+      resourceBar.style.width = '100%';
+      hudResourcePill.classList.remove('low', 'empty');
+      return;
+    }
+    const clamped = Math.max(0, Math.round(airRemaining));
+    const pct = clamp((airRemaining / airMax) * 100, 0, 100);
+    hudResource.textContent = `${clamped}/${airMax}`;
+    resourceBar.style.width = `${pct}%`;
+    hudResourcePill.classList.toggle('empty', airRemaining <= 0.1);
+    hudResourcePill.classList.toggle('low', airRemaining > 0.1 && pct <= 30);
+  }
+
+  function updateBuoyHudUI(pod) {
+    if (!pod || !hudBuoyLevel || !hudBuoyPill) return;
+    const rawPct = Math.round(((pod.buoyForce - pod.gravForce) / 0.5) * 100);
+    const pct = clamp(rawPct, -100, 100);
+    const prefix = pct > 0 ? '+' : '';
+    hudBuoyLevel.textContent = `${prefix}${pct}%`;
+    hudBuoyPill.classList.remove('positive', 'neutral', 'negative');
+    hudBuoyPill.classList.add(pod.buoyState);
+  }
+
   function syncHud() {
     hudStage.textContent = `${stageIdx + 1} / ${STAGES.length}`;
     hudStageName.textContent = STAGES[stageIdx].name;
     const dockedCount = pods.filter((p) => p.docked).length;
     hudDocked.textContent = `${dockedCount} / ${pods.length}`;
+    hudScore.textContent = String(totalScore + stageScore);
     hudTime.textContent = formatTime(stageTime);
+    updateResourceUI();
+    updateBuoyHudUI(pods[activePodIdx]);
 
     hullPips.innerHTML = '';
     for (let i = 0; i < maxHull; i++) {
@@ -862,6 +940,8 @@
     Sound.click();
     mode = 'playing';
     totalTime = 0;
+    totalScore = 0;
+    stageScore = 0;
     totalStars = 0;
     stageStars = [];
     titleOverlay.classList.add('hidden');
@@ -876,6 +956,11 @@
   function triggerStageClear() {
     const st = STAGES[stageIdx];
     const stars = (hull === maxHull ? 1 : 0) + (stageTime <= st.parTime ? 1 : 0) + 1;
+    const timeBonus = Math.round(Math.max(0, st.parTime - stageTime) * 15);
+    const hullBonus = hull * 150;
+    const airBonus = airMax === null ? 200 : Math.round(Math.max(0, airRemaining) * 10);
+    stageScore += timeBonus + hullBonus + airBonus;
+    totalScore += stageScore;
     stageStars[stageIdx] = stars;
     totalTime += stageTime;
     totalStars = stageStars.reduce((a, b) => a + (b || 0), 0);
@@ -883,6 +968,7 @@
 
     if (stageIdx >= STAGES.length - 1) {
       mode = 'victory';
+      victoryScore.textContent = String(totalScore);
       victoryTime.textContent = formatTime(totalTime);
       victoryStars.textContent = `${totalStars} / ${STAGES.length * 3}`;
       hud.classList.add('hidden');
@@ -892,11 +978,13 @@
     } else {
       mode = 'clear';
       clearTitle.textContent = `${st.name} Cleared!`;
+      clearScore.textContent = String(stageScore);
       clearTime.textContent = formatTime(stageTime);
-      clearHull.textContent = `${hull} / ${maxHull}`;
+      clearAir.textContent = airMax === null ? '∞' : `${Math.round(Math.max(0, airRemaining))}`;
       clearStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
       clearOverlay.classList.remove('hidden');
     }
+    hudScore.textContent = String(totalScore);
   }
 
   // ---- Physics Update & Solid Collision Resolution ----
@@ -1136,39 +1224,64 @@
     }
   }
 
+  function spendAirForDelta(delta) {
+    if (airMax === null || Math.abs(delta) < 0.0001) return delta;
+    if (airRemaining <= 0.001) {
+      if (!outOfAirWarned) {
+        outOfAirWarned = true;
+        showToast('Air reserve empty! Press R to retry Stage ' + (stageIdx + 1) + '.', 3.0);
+        Sound.hurt();
+      }
+      updateResourceUI();
+      return 0;
+    }
+    const maxAffordableDelta = airRemaining / RESOURCE_PER_DENSITY;
+    const actualDelta = Math.sign(delta) * Math.min(Math.abs(delta), maxAffordableDelta);
+    airRemaining = Math.max(0, airRemaining - Math.abs(actualDelta) * RESOURCE_PER_DENSITY);
+    if (airRemaining <= 0.001 && !outOfAirWarned) {
+      outOfAirWarned = true;
+      showToast('Air reserve empty! Ride the currents or press R to retry.', 3.0);
+      Sound.hurt();
+    }
+    updateResourceUI();
+    return actualDelta;
+  }
+
   function adjustActivePodDensity(delta) {
     const pod = pods[activePodIdx];
     if (!pod || pod.docked || mode !== 'playing') return;
-    const prev = pod.density;
-    pod.density = clamp(pod.density + delta, MIN_DENSITY, MAX_DENSITY);
+    const targetDensity = clamp(pod.density + delta, MIN_DENSITY, MAX_DENSITY);
+    const wantedDelta = targetDensity - pod.density;
+    const allowedDelta = spendAirForDelta(wantedDelta);
+    if (Math.abs(allowedDelta) <= 0.0005) return;
+
+    pod.density = clamp(pod.density + allowedDelta, MIN_DENSITY, MAX_DENSITY);
     pod.buoyState = classifyBuoyancy(pod);
-    if (Math.abs(pod.density - prev) > 0.0005) {
-      const rising = delta < 0;
-      pod.valvePulse = 0.22;
-      pod.valveDir = rising ? -1 : 1;
-      Sound.bubble(rising);
-      if (Math.random() < 0.78) {
-        if (rising) {
-          // Expanding air valve pushes buoyant bubbles out of bottom ballast keel
-          spawnBubble(
-            pod.x + (Math.random() - 0.5) * pod.r * 0.65,
-            pod.y + pod.r * 0.82,
-            pod.vx * 0.25 + (Math.random() - 0.5) * 28,
-            -38 - Math.random() * 35,
-            2.2 + Math.random() * 2.8,
-            'rgba(182, 255, 245, 0.88)'
-          );
-        } else {
-          // Flooding ballast vents tiny trapped air out top snorkel hatch
-          spawnBubble(
-            pod.x + (Math.random() - 0.5) * pod.r * 0.4,
-            pod.y - pod.r * 0.92,
-            pod.vx * 0.25 + (Math.random() - 0.5) * 24,
-            -70 - Math.random() * 40,
-            2.0 + Math.random() * 2.6,
-            'rgba(255, 210, 190, 0.85)'
-          );
-        }
+    const rising = allowedDelta < 0;
+    pod.valvePulse = 0.22;
+    pod.valveDir = rising ? -1 : 1;
+    Sound.bubble(rising);
+    if (Math.random() < 0.78) {
+      if (rising) {
+        // Expanding air valve pushes buoyant bubbles out of bottom ballast keel
+        spawnBubble(
+          pod.x + (Math.random() - 0.5) * pod.r * 0.65,
+          pod.y + pod.r * 0.82,
+          pod.vx * 0.25 + (Math.random() - 0.5) * 28,
+          -38 - Math.random() * 35,
+          2.2 + Math.random() * 2.8,
+          'rgba(182, 255, 245, 0.88)'
+        );
+      } else {
+        // Flooding ballast vents tiny trapped air out top snorkel hatch
+        spawnBubble(
+          pod.x + (Math.random() - 0.5) * pod.r * 0.4,
+          pod.y - pod.r * 0.92,
+          pod.vx * 0.25 + (Math.random() - 0.5) * 24,
+          -70 - Math.random() * 40,
+          2.0 + Math.random() * 2.6,
+          'rgba(255, 210, 190, 0.85)'
+        );
       }
     }
     syncControlPanel();
@@ -1177,8 +1290,13 @@
   function setNeutralBuoyancy() {
     const pod = pods[activePodIdx];
     if (!pod || pod.docked || mode !== 'playing') return;
-    pod.density = clamp(pod.localFluid, MIN_DENSITY, MAX_DENSITY);
-    pod.buoyState = 'neutral';
+    const targetDensity = clamp(pod.localFluid, MIN_DENSITY, MAX_DENSITY);
+    const allowedDelta = spendAirForDelta(targetDensity - pod.density);
+    if (Math.abs(allowedDelta) <= 0.0005 && Math.abs(targetDensity - pod.density) > 0.005) return;
+
+    pod.density = clamp(pod.density + allowedDelta, MIN_DENSITY, MAX_DENSITY);
+    pod.gravForce = pod.density;
+    pod.buoyState = classifyBuoyancy(pod);
     pod.valvePulse = 0.35;
     pod.valveDir = 0;
     Sound.click();
@@ -1246,8 +1364,9 @@
       if (sc.vx < 0 && sc.cx < TANK_LEFT - 95) sc.cx = TANK_RIGHT + 95;
     }
 
-    // Vent ambient bubbles
+    // Vent ambient bubbles (only when vent is active!)
     for (const v of vents) {
+      if (v.active === false) continue;
       if (Math.random() < dt * 26) {
         spawnBubble(
           v.x + (Math.random() - 0.5) * v.w * 0.78,
@@ -1260,13 +1379,30 @@
       }
     }
 
-    // Oscillating floodgates
+    // Floodgates (oscillating OR switch-controlled)
     for (const g of gates) {
       const prevY = g.y;
-      const mid = (g.minY + g.maxY) * 0.5;
-      const amp = (g.maxY - g.minY) * 0.5;
-      g.y = mid + Math.sin(elapsed * g.speed + g.phase) * amp;
+      if (g.mode === 'switch') {
+        const target = g.open ? 1 : 0;
+        g.openProgress = lerp(g.openProgress, target, dt * 4.5);
+        g.y = lerp(g.closedY, g.openY, g.openProgress);
+      } else {
+        const mid = (g.minY + g.maxY) * 0.5;
+        const amp = (g.maxY - g.minY) * 0.5;
+        g.y = mid + Math.sin(elapsed * g.speed + g.phase) * amp;
+      }
       g.vy = (g.y - prevY) / Math.max(0.001, dt);
+    }
+
+    // Environment switch flash timers & floating score popups
+    for (const sw of switches) {
+      if (sw.flash > 0) sw.flash = Math.max(0, sw.flash - dt);
+    }
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.life -= dt;
+      ft.y -= 34 * dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
     }
 
     // Stream motes follow currents
@@ -1471,6 +1607,7 @@
           resolveCircleRect(pod, o.x, o.y, o.w, o.h, true, 0, s === 0);
         }
         for (const g of gates) {
+          if (g.mode === 'switch' && g.open && g.openProgress > 0.85) continue;
           resolveCircleRect(pod, g.x, g.y, g.w, g.h, true, g.vy, s === 0);
         }
       }
@@ -1521,6 +1658,42 @@
         );
       }
 
+      // Check environment switches
+      for (const sw of switches) {
+        if (sw.pressed) continue;
+        if (Math.hypot(pod.x - sw.x, pod.y - sw.y) <= pod.r + sw.r) {
+          sw.pressed = true;
+          sw.flash = 0.8;
+          stageScore += 200;
+          Sound.dock();
+          spawnFloatingText(sw.x, sw.y - 26, '+200 · ' + sw.label + ' ON', sw.color);
+          particles.push({
+            kind: 'ring',
+            x: sw.x,
+            y: sw.y,
+            vx: 0,
+            vy: 0,
+            r: sw.r * 0.6,
+            life: 0.6,
+            maxLife: 0.6,
+            color: sw.color,
+          });
+          if (sw.action === 'openGate') {
+            const targetGate = gates.find((g) => g.id === sw.targetId);
+            if (targetGate) targetGate.open = true;
+            showToast('Gate A unlocked! Float up into the middle counter-current.', 3.2);
+          } else if (sw.action === 'boostFlow') {
+            const targetVent = vents.find((v) => v.id === sw.targetId);
+            if (targetVent) targetVent.active = true;
+            if (typeof sw.boostCurrentIdx === 'number' && currents[sw.boostCurrentIdx]) {
+              currents[sw.boostCurrentIdx].vx = sw.boostVx;
+            }
+            showToast('Geyser ON & upper current boosted! Ride straight into the dock.', 3.2);
+          }
+          syncHud();
+        }
+      }
+
       // Check matching dock capture!
       for (const d of docks) {
         if (d.occupiedBy !== null || d.type !== pod.type) continue;
@@ -1536,6 +1709,8 @@
           pod.docked = true;
           pod.dockTarget = d;
           d.occupiedBy = pod.id;
+          stageScore += 500;
+          spawnFloatingText(d.x, d.y - 30, '+500 DOCKED', POD_TYPES[pod.type].glow);
           Sound.dock();
           for (let i = 0; i < 16; i++) {
             const ang = (i / 16) * Math.PI * 2;
@@ -1609,6 +1784,7 @@
           resolveCircleRect(pod, o.x, o.y, o.w, o.h, false, 0, false);
         }
         for (const g of gates) {
+          if (g.mode === 'switch' && g.open && g.openProgress > 0.85) continue;
           resolveCircleRect(pod, g.x, g.y, g.w, g.h, false, g.vy, false);
         }
       }
@@ -1617,14 +1793,16 @@
     updateWaves(dt);
     updateParticles(dt);
 
-    // Keep gauge water-density & buoyancy state badge synced smoothly
+    // Keep gauge water-density, buoyancy %, resource & score synced smoothly
     const ap = pods[activePodIdx];
     if (ap) {
       waterDensityVal.textContent = ap.localFluid.toFixed(2);
       const pct = ((ap.localFluid - MIN_DENSITY) / (MAX_DENSITY - MIN_DENSITY)) * 100;
       fluidMarker.style.left = `${clamp(pct, 0, 100)}%`;
       updateBuoyStateUI(ap);
+      updateBuoyHudUI(ap);
     }
+    hudScore.textContent = String(totalScore + stageScore);
   }
 
   function updateParticles(dt) {
@@ -1695,14 +1873,17 @@
     drawKelp(0);
     drawCoralClusters();
     drawVents();
+    drawSwitches();
     drawDocks();
     drawObstacles();
     drawGates();
     drawSeabed();
     drawKelp(1);
     drawBgBubbles();
+    drawGuidedTutorial();
     drawPods();
     drawParticles();
+    drawFloatingTexts();
     drawWaterSurface();
 
     ctx.restore();
@@ -2116,35 +2297,188 @@
 
   function drawVents() {
     for (const v of vents) {
-      // Shimmering updraft column
-      const vg = ctx.createLinearGradient(v.x, v.y, v.x, v.topY);
-      vg.addColorStop(0, 'rgba(180, 255, 255, 0.28)');
-      vg.addColorStop(0.7, 'rgba(155, 245, 255, 0.12)');
-      vg.addColorStop(1, 'rgba(155, 245, 255, 0)');
-      ctx.fillStyle = vg;
-      ctx.fillRect(v.x - v.w * 0.5, v.topY, v.w, v.y - v.topY);
+      const isActive = v.active !== false;
+      if (isActive) {
+        // Shimmering updraft column
+        const vg = ctx.createLinearGradient(v.x, v.y, v.x, v.topY);
+        vg.addColorStop(0, 'rgba(180, 255, 255, 0.28)');
+        vg.addColorStop(0.7, 'rgba(155, 245, 255, 0.12)');
+        vg.addColorStop(1, 'rgba(155, 245, 255, 0)');
+        ctx.fillStyle = vg;
+        ctx.fillRect(v.x - v.w * 0.5, v.topY, v.w, v.y - v.topY);
 
-      // Rising subtle chevrons inside vent
-      const chevSpacing = 54;
-      const offset = (elapsed * 125) % chevSpacing;
-      ctx.strokeStyle = 'rgba(218, 255, 255, 0.35)';
-      ctx.lineWidth = 2.5;
-      for (let y = v.y - 20 - offset; y > v.topY; y -= chevSpacing) {
-        ctx.beginPath();
-        ctx.moveTo(v.x - 14, y + 8);
-        ctx.lineTo(v.x, y - 4);
-        ctx.lineTo(v.x + 14, y + 8);
-        ctx.stroke();
+        // Rising subtle chevrons inside vent
+        const chevSpacing = 54;
+        const offset = (elapsed * 125) % chevSpacing;
+        ctx.strokeStyle = 'rgba(218, 255, 255, 0.35)';
+        ctx.lineWidth = 2.5;
+        for (let y = v.y - 20 - offset; y > v.topY; y -= chevSpacing) {
+          ctx.beginPath();
+          ctx.moveTo(v.x - 14, y + 8);
+          ctx.lineTo(v.x, y - 4);
+          ctx.lineTo(v.x + 14, y + 8);
+          ctx.stroke();
+        }
       }
 
-      // Metallic vent grate on seabed
-      ctx.fillStyle = '#253f4e';
+      // Metallic vent grate on seabed/shelf
+      ctx.fillStyle = isActive ? '#253f4e' : '#1b2b36';
       roundRectPath(ctx, v.x - v.w * 0.54, v.y - 14, v.w * 1.08, 20, 6);
       ctx.fill();
-      ctx.strokeStyle = '#6bb4c7';
+      ctx.strokeStyle = isActive ? '#6bb4c7' : 'rgba(110, 145, 160, 0.45)';
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+  }
+
+  function drawSwitches() {
+    for (const sw of switches) {
+      // Animated conduit line connecting switch directly to its target gate or geyser
+      let tx = sw.x;
+      let ty = sw.y;
+      if (sw.action === 'openGate') {
+        const g = gates.find((it) => it.id === sw.targetId);
+        if (g) { tx = g.x + g.w * 0.5; ty = g.closedY + g.h * 0.5; }
+      } else if (sw.action === 'boostFlow') {
+        const v = vents.find((it) => it.id === sw.targetId);
+        if (v) { tx = v.x; ty = v.y - 8; }
+      }
+      ctx.save();
+      ctx.strokeStyle = sw.pressed ? sw.color : 'rgba(205, 232, 240, 0.32)';
+      ctx.lineWidth = sw.pressed ? 3.5 : 2;
+      ctx.setLineDash(sw.pressed ? [] : [8, 8]);
+      ctx.lineDashOffset = -elapsed * 28;
+      ctx.beginPath();
+      ctx.moveTo(sw.x, sw.y);
+      ctx.lineTo(tx, sw.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Switch outer glowing aura
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 4.2);
+      const rg = ctx.createRadialGradient(sw.x, sw.y, 6, sw.x, sw.y, sw.r + 18 + pulse * 8);
+      rg.addColorStop(0, sw.pressed ? `${sw.color}99` : `${sw.color}55`);
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r + 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Switch housing & crystal pressure plate
+      ctx.fillStyle = '#1d3544';
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = sw.pressed ? 4 : 3;
+      ctx.stroke();
+
+      ctx.fillStyle = sw.pressed ? sw.color : `${sw.color}44`;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r * (sw.pressed ? 0.58 : 0.45 + pulse * 0.08), 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp label above switch
+      ctx.fillStyle = sw.pressed ? '#ffffff' : sw.color;
+      ctx.font = '800 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sw.pressed ? '✓ ON' : sw.label, sw.x, sw.y - sw.r - 12);
+      ctx.restore();
+    }
+  }
+
+  function drawGuidedTutorial() {
+    const st = STAGES[stageIdx];
+    if (!st.guided || mode !== 'playing') return;
+    const pod = pods[0];
+    if (!pod || pod.docked) return;
+
+    const bob = Math.sin(elapsed * 4.5) * 7;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    if (pod.y > 315 && pod.x < 700) {
+      // Step 1: Float upward into the upper current
+      const gx = pod.x;
+      const gy = pod.y - 68 + bob;
+      ctx.strokeStyle = 'rgba(76, 247, 222, 0.88)';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(gx, gy + 18);
+      ctx.lineTo(gx, gy - 14);
+      ctx.moveTo(gx - 10, gy - 3);
+      ctx.lineTo(gx, gy - 14);
+      ctx.lineTo(gx + 10, gy - 3);
+      ctx.stroke();
+      drawGuidePill(gx, gy - 36, '1 · HOLD W / ↑ TO FLOAT UP', '#4cf7de');
+    } else if (pod.x < 880) {
+      // Step 2: Ride the current right across the reef
+      const gx = Math.min(790, Math.max(300, pod.x + 120));
+      const gy = 215;
+      ctx.strokeStyle = 'rgba(255, 225, 115, 0.85)';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(gx - 38, gy);
+      ctx.lineTo(gx + 26 + bob * 0.5, gy);
+      ctx.moveTo(gx + 14 + bob * 0.5, gy - 10);
+      ctx.lineTo(gx + 26 + bob * 0.5, gy);
+      ctx.lineTo(gx + 14 + bob * 0.5, gy + 10);
+      ctx.stroke();
+      drawGuidePill(gx, gy - 32, '2 · RIDE THE CURRENT →', '#ffd166');
+    } else {
+      // Step 3: Sink down into the Amber Dock
+      const dock = docks[0];
+      const gx = dock.x;
+      const gy = dock.y - 108 - bob;
+      ctx.strokeStyle = 'rgba(255, 142, 107, 0.9)';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - 18);
+      ctx.lineTo(gx, gy + 14);
+      ctx.moveTo(gx - 10, gy + 3);
+      ctx.lineTo(gx, gy + 14);
+      ctx.lineTo(gx + 10, gy + 3);
+      ctx.stroke();
+      drawGuidePill(gx, gy - 38, '3 · HOLD S / ↓ TO SINK', '#ff8e6b');
+    }
+
+    ctx.restore();
+  }
+
+  function drawGuidePill(x, y, text, color) {
+    ctx.font = '800 12px "Segoe UI", system-ui, sans-serif';
+    const w = ctx.measureText(text).width + 26;
+    ctx.fillStyle = 'rgba(7, 25, 38, 0.82)';
+    roundRectPath(ctx, x - w * 0.5, y - 13, w, 26, 13);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  }
+
+  function drawFloatingTexts() {
+    ctx.save();
+    ctx.font = '800 14px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const ft of floatingTexts) {
+      const a = clamp(ft.life / ft.maxLife, 0, 1);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(5, 18, 28, 0.65)';
+      ctx.fillText(ft.text, ft.x + 1, ft.y + 1.5);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   function drawDocks() {
@@ -2359,19 +2693,36 @@
 
   function drawGates() {
     for (const g of gates) {
+      const isSwitch = g.mode === 'switch';
+      const railTop = isSwitch ? g.openY : WATER_Y;
+      const railBottom = isSwitch ? g.closedY + g.h : FLOOR_Y;
+
       // Brass guide rail
-      ctx.strokeStyle = 'rgba(245, 200, 102, 0.35)';
+      ctx.strokeStyle = isSwitch && g.open
+        ? 'rgba(76, 247, 222, 0.42)'
+        : 'rgba(245, 200, 102, 0.35)';
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(g.x + g.w * 0.5, WATER_Y);
-      ctx.lineTo(g.x + g.w * 0.5, FLOOR_Y);
+      ctx.moveTo(g.x + g.w * 0.5, railTop);
+      ctx.lineTo(g.x + g.w * 0.5, railBottom);
       ctx.stroke();
+
+      ctx.save();
+      if (isSwitch && g.open) {
+        ctx.globalAlpha = clamp(1 - g.openProgress * 0.92, 0.12, 1);
+      }
 
       // Moving gate slab
       const gg = ctx.createLinearGradient(g.x, g.y, g.x + g.w, g.y);
-      gg.addColorStop(0, '#d6a043');
-      gg.addColorStop(0.5, '#f2c86b');
-      gg.addColorStop(1, '#9c6c20');
+      if (isSwitch && !g.open) {
+        gg.addColorStop(0, '#c77c2e');
+        gg.addColorStop(0.5, '#f2b84b');
+        gg.addColorStop(1, '#8c5015');
+      } else {
+        gg.addColorStop(0, '#d6a043');
+        gg.addColorStop(0.5, '#f2c86b');
+        gg.addColorStop(1, '#9c6c20');
+      }
       ctx.fillStyle = gg;
       roundRectPath(ctx, g.x, g.y, g.w, g.h, 8);
       ctx.fill();
@@ -2394,6 +2745,23 @@
       ctx.lineWidth = 2;
       roundRectPath(ctx, g.x, g.y, g.w, g.h, 8);
       ctx.stroke();
+
+      // Crisp locked status badge on switch-controlled gate
+      if (isSwitch && !g.open) {
+        ctx.fillStyle = 'rgba(10, 26, 38, 0.85)';
+        roundRectPath(ctx, g.x - 14, g.y + g.h * 0.5 - 12, g.w + 28, 24, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#f5b942';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = '#ffe28a';
+        ctx.font = '800 9.5px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('LOCKED', g.x + g.w * 0.5, g.y + g.h * 0.5);
+      }
+
+      ctx.restore();
     }
   }
 
@@ -2985,21 +3353,27 @@
     const pod = pods[activePodIdx];
     if (!pod || pod.docked || mode !== 'playing') return;
     const val = parseFloat(densitySlider.value);
-    const delta = val - pod.density;
-    pod.density = clamp(val, MIN_DENSITY, MAX_DENSITY);
+    const allowedDelta = spendAirForDelta(val - pod.density);
+    if (Math.abs(allowedDelta) <= 0.0005) {
+      densitySlider.value = pod.density.toFixed(2);
+      return;
+    }
+    pod.density = clamp(pod.density + allowedDelta, MIN_DENSITY, MAX_DENSITY);
     pod.gravForce = pod.density;
     pod.buoyState = classifyBuoyancy(pod);
+    densitySlider.value = pod.density.toFixed(2);
     podDensityVal.textContent = pod.density.toFixed(2);
     updateBuoyStateUI(pod);
-    if (Math.abs(delta) > 0.008) {
+    updateBuoyHudUI(pod);
+    if (Math.abs(allowedDelta) > 0.008) {
       pod.valvePulse = 0.2;
-      pod.valveDir = delta < 0 ? -1 : 1;
-      Sound.bubble(delta < 0);
+      pod.valveDir = allowedDelta < 0 ? -1 : 1;
+      Sound.bubble(allowedDelta < 0);
       spawnBubble(
         pod.x + (Math.random() - 0.5) * pod.r * 0.5,
-        delta < 0 ? pod.y + pod.r * 0.8 : pod.y - pod.r * 0.9,
+        allowedDelta < 0 ? pod.y + pod.r * 0.8 : pod.y - pod.r * 0.9,
         pod.vx * 0.2,
-        delta < 0 ? -36 : -62,
+        allowedDelta < 0 ? -36 : -62,
         2.1
       );
     }
@@ -3054,6 +3428,8 @@
   btnReplayStage.addEventListener('click', () => {
     Sound.click();
     clearOverlay.classList.add('hidden');
+    totalScore = Math.max(0, totalScore - stageScore);
+    totalTime = Math.max(0, totalTime - stageTime);
     mode = 'playing';
     loadStage(stageIdx, false);
   });
