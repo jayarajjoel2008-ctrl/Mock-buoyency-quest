@@ -899,17 +899,17 @@
     }
   }
 
-  // ---- Physics Update ----
-  function resolveCircleRect(pod, rx, ry, rw, rh, isHardImpact = true) {
+  // ---- Physics Update & Solid Collision Resolution ----
+  function resolveCircleRect(pod, rx, ry, rw, rh, isHardImpact = true, rectVy = 0, allowEffects = true) {
     const cx = clamp(pod.x, rx, rx + rw);
     const cy = clamp(pod.y, ry, ry + rh);
-    let dx = pod.x - cx;
-    let dy = pod.y - cy;
-    let distSq = dx * dx + dy * dy;
+    const dx = pod.x - cx;
+    const dy = pod.y - cy;
+    const distSq = dx * dx + dy * dy;
 
-    if (distSq >= pod.r * pod.r) return;
+    if (distSq >= pod.r * pod.r) return false;
 
-    let dist = Math.sqrt(distSq);
+    const dist = Math.sqrt(distSq);
     let nx = 0;
     let ny = -1;
     let overlap = 0;
@@ -919,7 +919,7 @@
       ny = dy / dist;
       overlap = pod.r - dist;
     } else {
-      // Pod center inside rectangle: push out nearest edge
+      // Pod center inside rectangle: eject cleanly along shallowest escape axis
       const left = Math.abs(pod.x - rx);
       const right = Math.abs(rx + rw - pod.x);
       const top = Math.abs(pod.y - ry);
@@ -931,32 +931,105 @@
       else { nx = 0; ny = 1; overlap = bottom + pod.r; }
     }
 
+    // Separate completely out of obstacle geometry
     pod.x += nx * overlap;
     pod.y += ny * overlap;
 
-    const vn = pod.vx * nx + pod.vy * ny;
+    // Account for moving obstacle velocity (e.g. oscillating brass floodgate)
+    const relVx = pod.vx;
+    const relVy = pod.vy - rectVy;
+    const vn = relVx * nx + relVy * ny;
+
     if (vn < 0) {
       const impact = -vn;
       const restitution = 0.28;
       pod.vx -= (1 + restitution) * vn * nx;
       pod.vy -= (1 + restitution) * vn * ny;
-      // Friction along tangent
+
+      // Friction along tangent surface
       const tx = -ny;
       const ty = nx;
-      const vt = pod.vx * tx + pod.vy * ty;
+      const vt = relVx * tx + relVy * ty;
       pod.vx -= vt * 0.14 * tx;
       pod.vy -= vt * 0.14 * ty;
 
-      if (impact > 55) {
+      if (allowEffects && impact > 52) {
         Sound.bump(impact);
-        spawnBubble(cx, cy, nx * 22, -25, 2.5 + Math.random() * 2);
+        spawnBubble(cx, cy, nx * 26, -24, 2.4 + Math.random() * 2.2);
+        if (impact > 95) {
+          particles.push({
+            kind: 'ring',
+            x: cx,
+            y: cy,
+            vx: 0,
+            vy: 0,
+            r: 5,
+            life: 0.28,
+            maxLife: 0.28,
+            color: 'rgba(205, 248, 255, 0.72)',
+          });
+        }
       }
 
-      if (isHardImpact && impact > 265 && pod.hurtCooldown <= 0 && mode === 'playing') {
+      if (allowEffects && isHardImpact && impact > 265 && pod.hurtCooldown <= 0 && mode === 'playing') {
         damageHull(cx, cy);
         pod.hurtCooldown = 1.0;
       }
     }
+    return true;
+  }
+
+  function clampPodToBounds(pod, dt, allowEffects = true) {
+    if (pod.x - pod.r < TANK_LEFT) {
+      pod.x = TANK_LEFT + pod.r;
+      if (pod.vx < 0) {
+        if (allowEffects && -pod.vx > 75) Sound.bump(-pod.vx);
+        pod.vx = -pod.vx * 0.35;
+      }
+    }
+    if (pod.x + pod.r > TANK_RIGHT) {
+      pod.x = TANK_RIGHT - pod.r;
+      if (pod.vx > 0) {
+        if (allowEffects && pod.vx > 75) Sound.bump(pod.vx);
+        pod.vx = -pod.vx * 0.35;
+      }
+    }
+    if (pod.y + pod.r > FLOOR_Y) {
+      pod.y = FLOOR_Y - pod.r;
+      if (pod.vy > 0) {
+        if (allowEffects && pod.vy > 55) spawnSiltPuff(pod.x, FLOOR_Y, Math.min(10, Math.round(pod.vy * 0.04)));
+        if (allowEffects && pod.vy > 85) Sound.bump(pod.vy);
+        pod.vy = -pod.vy * 0.22;
+        pod.vx *= 0.9;
+      } else if (allowEffects && Math.abs(pod.vx) > 45 && Math.random() < dt * 8) {
+        spawnSiltPuff(pod.x, FLOOR_Y, 1);
+      }
+    }
+    if (pod.y - pod.r < 28) {
+      pod.y = 28 + pod.r;
+      if (pod.vy < 0) pod.vy = 0;
+    }
+  }
+
+  function getKeyboardBuoyancyDir() {
+    let dir = 0;
+    const inc =
+      keys.has('ArrowUp') ||
+      keys.has('KeyW') ||
+      keys.has('KeyE') ||
+      keys.has('PageUp') ||
+      keys.has('Equal') ||
+      keys.has('NumpadAdd');
+    const dec =
+      keys.has('ArrowDown') ||
+      keys.has('KeyS') ||
+      keys.has('KeyQ') ||
+      keys.has('PageDown') ||
+      keys.has('Minus') ||
+      keys.has('NumpadSubtract');
+    if (inc && !dec) dir = -1; // Increase buoyancy -> lower density -> float up
+    else if (dec && !inc) dir = 1; // Decrease buoyancy -> raise density -> sink down
+    return dir;
   }
 
   function damageHull(x, y) {
@@ -1247,9 +1320,10 @@
     hudTime.textContent = formatTime(stageTime);
 
     // Handle continuous buoyancy adjustments (keyboard + hold buttons)
-    let inputDir = holdDir;
-    if (keys.has('ArrowUp') || keys.has('KeyW')) inputDir = -1;
-    if (keys.has('ArrowDown') || keys.has('KeyS')) inputDir = 1;
+    const kbDir = getKeyboardBuoyancyDir();
+    const inputDir = kbDir !== 0 ? kbDir : holdDir;
+    btnFloat.classList.toggle('held', inputDir < 0);
+    btnSink.classList.toggle('held', inputDir > 0);
     if (inputDir !== 0) {
       adjustActivePodDensity(inputDir * BALLAST_RATE * dt);
     }
@@ -1385,8 +1459,21 @@
       const ax = (pod.vx - prevVx) / Math.max(0.001, dt);
       pod.prevVx = prevVx;
 
-      pod.x += pod.vx * dt;
-      pod.y += pod.vy * dt;
+      // Substepped integration prevents high-speed tunneling through thin ledges/gates
+      const disp = Math.hypot(pod.vx * dt, pod.vy * dt);
+      const subSteps = clamp(Math.ceil(disp / Math.max(8, pod.r * 0.35)), 1, 4);
+      const subDt = dt / subSteps;
+      for (let s = 0; s < subSteps; s++) {
+        pod.x += pod.vx * subDt;
+        pod.y += pod.vy * subDt;
+        clampPodToBounds(pod, subDt, s === 0);
+        for (const o of obstacles) {
+          resolveCircleRect(pod, o.x, o.y, o.w, o.h, true, 0, s === 0);
+        }
+        for (const g of gates) {
+          resolveCircleRect(pod, g.x, g.y, g.w, g.h, true, g.vy, s === 0);
+        }
+      }
 
       // Gentle sway/tilt based on horizontal velocity + trim thrust
       const targetTilt = clamp(pod.vx * 0.0016 + pod.trimDir * 0.06, -0.26, 0.26);
@@ -1421,40 +1508,7 @@
       for (const w of pod.wake) w.life -= dt;
       if (pod.wake.length > 0) pod.wake = pod.wake.filter((w) => w.life > 0);
 
-      // Keep inside tank walls and seabed floor
-      if (pod.x - pod.r < TANK_LEFT) {
-        pod.x = TANK_LEFT + pod.r;
-        if (pod.vx < 0) pod.vx = -pod.vx * 0.35;
-      }
-      if (pod.x + pod.r > TANK_RIGHT) {
-        pod.x = TANK_RIGHT - pod.r;
-        if (pod.vx > 0) pod.vx = -pod.vx * 0.35;
-      }
-      if (pod.y + pod.r > FLOOR_Y) {
-        pod.y = FLOOR_Y - pod.r;
-        if (pod.vy > 0) {
-          if (pod.vy > 55) spawnSiltPuff(pod.x, FLOOR_Y, Math.min(10, Math.round(pod.vy * 0.04)));
-          if (pod.vy > 85) Sound.bump(pod.vy);
-          pod.vy = -pod.vy * 0.22;
-          pod.vx *= 0.9;
-        } else if (Math.abs(pod.vx) > 45 && Math.random() < dt * 8) {
-          spawnSiltPuff(pod.x, FLOOR_Y, 1);
-        }
-      }
-      if (pod.y - pod.r < 28) {
-        pod.y = 28 + pod.r;
-        if (pod.vy < 0) pod.vy = 0;
-      }
-
-      // Resolve obstacles
-      for (const o of obstacles) {
-        resolveCircleRect(pod, o.x, o.y, o.w, o.h, true);
-      }
-
-      // Resolve moving floodgates
-      for (const g of gates) {
-        resolveCircleRect(pod, g.x, g.y, g.w, g.h, true);
-      }
+      // Keep inside tank walls and seabed floor (post-slosh/wake pass handled in iterative solver below)
 
       // Gentle bubbles trailing moving pods
       if (subFrac > 0.3 && speed > 70 && Math.random() < dt * 11) {
@@ -1509,36 +1563,53 @@
       }
     }
 
-    // Pod-to-pod elastic collisions
-    for (let i = 0; i < pods.length; i++) {
-      for (let j = i + 1; j < pods.length; j++) {
-        const a = pods[i];
-        const b = pods[j];
-        if (a.docked || b.docked) continue;
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.hypot(dx, dy);
-        const minDist = a.r + b.r;
-        if (dist > 0.001 && dist < minDist) {
-          const nx = dx / dist;
-          const ny = dy / dist;
-          const overlap = (minDist - dist) * 0.5;
-          a.x -= nx * overlap;
-          a.y -= ny * overlap;
-          b.x += nx * overlap;
-          b.y += ny * overlap;
+    // Iterative collision solver: prevents pods from ever pushing each other into obstacles or out of bounds
+    for (let iter = 0; iter < 3; iter++) {
+      // Pod-to-pod elastic collisions
+      for (let i = 0; i < pods.length; i++) {
+        for (let j = i + 1; j < pods.length; j++) {
+          const a = pods[i];
+          const b = pods[j];
+          if (a.docked || b.docked) continue;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = a.r + b.r;
+          if (dist > 0.001 && dist < minDist) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = (minDist - dist) * 0.5;
+            a.x -= nx * overlap;
+            a.y -= ny * overlap;
+            b.x += nx * overlap;
+            b.y += ny * overlap;
 
-          const rvx = b.vx - a.vx;
-          const rvy = b.vy - a.vy;
-          const vn = rvx * nx + rvy * ny;
-          if (vn < 0) {
-            const jImp = -(1 + 0.45) * vn * 0.5;
-            a.vx -= jImp * nx;
-            a.vy -= jImp * ny;
-            b.vx += jImp * nx;
-            b.vy += jImp * ny;
-            if (-vn > 40) Sound.bump(-vn);
+            if (iter === 0) {
+              const rvx = b.vx - a.vx;
+              const rvy = b.vy - a.vy;
+              const vn = rvx * nx + rvy * ny;
+              if (vn < 0) {
+                const jImp = -(1 + 0.45) * vn * 0.5;
+                a.vx -= jImp * nx;
+                a.vy -= jImp * ny;
+                b.vx += jImp * nx;
+                b.vy += jImp * ny;
+                if (-vn > 40) Sound.bump(-vn);
+              }
+            }
           }
+        }
+      }
+
+      // Re-enforce all solid obstacle, moving gate, and tank boundary constraints
+      for (const pod of pods) {
+        if (pod.docked) continue;
+        clampPodToBounds(pod, dt, false);
+        for (const o of obstacles) {
+          resolveCircleRect(pod, o.x, o.y, o.w, o.h, false, 0, false);
+        }
+        for (const g of gates) {
+          resolveCircleRect(pod, g.x, g.y, g.w, g.h, false, g.vy, false);
         }
       }
     }
@@ -2836,7 +2907,9 @@
   window.addEventListener('resize', resize);
 
   window.addEventListener('keydown', (e) => {
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) {
+    if (
+      ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Space', 'Tab'].includes(e.code)
+    ) {
       e.preventDefault();
     }
     keys.add(e.code);
@@ -2870,6 +2943,13 @@
 
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
+  });
+
+  window.addEventListener('blur', () => {
+    keys.clear();
+    holdDir = 0;
+    btnFloat.classList.remove('held');
+    btnSink.classList.remove('held');
   });
 
   canvas.addEventListener('pointerdown', (e) => {
