@@ -20,35 +20,35 @@
   const RESOURCE_PER_DENSITY = 40; // air/ballast units spent per 1.00 density change
   const WAVE_NODES = 48;
 
-  // ---- Color Palette for Pod Types ----
+  // ---- Color Palette for Cartoon Pod Types ----
   const POD_TYPES = {
     amber: {
       name: 'Amber',
-      shell: '#f5b942',
-      shellDark: '#a86b13',
-      glow: '#ffe082',
-      rim: '#fff4cc',
+      shell: '#ffc93c',
+      shellDark: '#d97a16',
+      glow: '#fff08a',
+      rim: '#fffbe0',
     },
     cobalt: {
       name: 'Cobalt',
-      shell: '#4ca6ff',
-      shellDark: '#1b5599',
-      glow: '#9ed2ff',
-      rim: '#e0f1ff',
+      shell: '#3da9fc',
+      shellDark: '#1661b5',
+      glow: '#9bd8ff',
+      rim: '#ebf7ff',
     },
     coral: {
       name: 'Coral',
-      shell: '#ff7a59',
-      shellDark: '#a83c23',
-      glow: '#ffb6a3',
-      rim: '#ffe7e0',
+      shell: '#ff6b57',
+      shellDark: '#c2362a',
+      glow: '#ffb6a8',
+      rim: '#fff0ec',
     },
     pearl: {
       name: 'Pearl',
-      shell: '#6ce8d4',
-      shellDark: '#1b7a6f',
-      glow: '#b8fff3',
-      rim: '#ebfffc',
+      shell: '#2ee8c9',
+      shellDark: '#12857b',
+      glow: '#b0fff1',
+      rim: '#eafffc',
     },
   };
 
@@ -828,11 +828,11 @@
       });
     }
 
-    // Tiny distant fish silhouettes swimming across mid-ground
+    // Colorful cartoon fish schools swimming across the ocean
     fishSchools = [
-      { cx: 260, cy: 290, vx: 22, count: 6, scale: 0.9, phase: 0.4, color: 'rgba(13, 62, 86, 0.36)' },
-      { cx: 880, cy: 400, vx: -18, count: 5, scale: 0.72, phase: 2.1, color: 'rgba(10, 52, 74, 0.30)' },
-      { cx: 610, cy: 230, vx: 15, count: 4, scale: 0.6, phase: 4.0, color: 'rgba(16, 78, 104, 0.26)' },
+      { cx: 260, cy: 270, vx: 26, count: 5, scale: 1.05, phase: 0.4, color: '#ff8a3d', stripe: '#fff7e6', fin: '#ffd166' },
+      { cx: 880, cy: 390, vx: -22, count: 5, scale: 0.92, phase: 2.1, color: '#ffe047', stripe: '#4cc9f0', fin: '#ff9f1c' },
+      { cx: 610, cy: 225, vx: 19, count: 4, scale: 0.78, phase: 4.0, color: '#ff70a6', stripe: '#fff0f6', fin: '#ffbe0b' },
     ];
     for (const s of fishSchools) {
       s.offsets = [];
@@ -2429,93 +2429,123 @@
   }
 
   function drawSky() {
+    // Cheerful bright sunny cartoon sky
     const g = ctx.createLinearGradient(0, 16, 0, WATER_Y + 8);
-    g.addColorStop(0, '#8dd5f2');
-    g.addColorStop(0.55, '#cdeefa');
-    g.addColorStop(1, '#fff3d6');
+    g.addColorStop(0, '#4bc9ff');
+    g.addColorStop(0.55, '#9ce8ff');
+    g.addColorStop(1, '#fff2c2');
     ctx.fillStyle = g;
     ctx.fillRect(TANK_LEFT, 16, TANK_RIGHT - TANK_LEFT, WATER_Y);
 
-    // Warm morning sun
+    // Radiant golden cartoon sun with playful rotating rays
     const sunX = 240;
-    const sunY = 74;
-    const sg = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 90);
-    sg.addColorStop(0, 'rgba(255, 250, 224, 0.98)');
-    sg.addColorStop(0.35, 'rgba(255, 232, 163, 0.55)');
-    sg.addColorStop(1, 'rgba(255, 232, 163, 0)');
+    const sunY = 70;
+    const sg = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 92);
+    sg.addColorStop(0, 'rgba(255, 249, 178, 0.95)');
+    sg.addColorStop(0.42, 'rgba(255, 224, 102, 0.55)');
+    sg.addColorStop(1, 'rgba(255, 224, 102, 0)');
     ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.arc(sunX, sunY, 90, 0, Math.PI * 2);
+    ctx.arc(sunX, sunY, 92, 0, Math.PI * 2);
     ctx.fill();
 
-    // Distant lighthouse & harbor island
-    ctx.fillStyle = '#5c93a8';
+    ctx.save();
+    ctx.translate(sunX, sunY);
+    ctx.rotate(elapsed * 0.18);
+    ctx.strokeStyle = 'rgba(255, 226, 98, 0.65)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    for (let r = 0; r < 10; r++) {
+      const a = (r / 10) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 32, Math.sin(a) * 32);
+      ctx.lineTo(Math.cos(a) * 44, Math.sin(a) * 44);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ffe052';
+    ctx.strokeStyle = '#d98a14';
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(850, WATER_Y + 4);
-    ctx.quadraticCurveTo(960, 88, 1085, WATER_Y + 4);
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Cute cartoon island & striped lighthouse
+    ctx.fillStyle = '#53bf78';
+    ctx.strokeStyle = '#1b5c3d';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(852, WATER_Y + 6);
+    ctx.quadraticCurveTo(960, 82, 1086, WATER_Y + 6);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
-    ctx.fillStyle = '#f5f2e6';
-    ctx.fillRect(962, 74, 14, 34);
-    ctx.fillStyle = '#d9534f';
-    ctx.fillRect(962, 84, 14, 8);
+    ctx.fillStyle = '#fffaf0';
+    ctx.strokeStyle = '#244b66';
+    ctx.lineWidth = 2;
+    ctx.fillRect(961, 70, 16, 36);
+    ctx.strokeRect(961, 70, 16, 36);
+    ctx.fillStyle = '#ff5a4d';
+    ctx.fillRect(962, 82, 14, 9);
     ctx.beginPath();
-    ctx.moveTo(958, 74);
-    ctx.lineTo(969, 62);
-    ctx.lineTo(980, 74);
+    ctx.moveTo(956, 70);
+    ctx.lineTo(969, 55);
+    ctx.lineTo(982, 70);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
-    // Soft drifting clouds
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    // Fluffy outlined cartoon clouds
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = 'rgba(84, 174, 214, 0.55)';
+    ctx.lineWidth = 2;
     for (const c of clouds) {
       ctx.beginPath();
-      ctx.arc(c.x, c.y, 18 * c.s, 0, Math.PI * 2);
-      ctx.arc(c.x + 18 * c.s, c.y - 6 * c.s, 22 * c.s, 0, Math.PI * 2);
-      ctx.arc(c.x + 40 * c.s, c.y, 16 * c.s, 0, Math.PI * 2);
+      ctx.arc(c.x, c.y, 17 * c.s, 0, Math.PI * 2);
+      ctx.arc(c.x + 18 * c.s, c.y - 7 * c.s, 21 * c.s, 0, Math.PI * 2);
+      ctx.arc(c.x + 39 * c.s, c.y, 15 * c.s, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
     }
   }
 
   function drawWaterBackground() {
-    // Rich sunlit pelagic gradient from turquoise shallows to deep ocean floor
+    // Vibrant bright blue cartoon ocean gradient
     const g = ctx.createLinearGradient(0, WATER_Y, 0, FLOOR_Y + 20);
-    g.addColorStop(0, '#1eb4ca');
-    g.addColorStop(0.22, '#1484a6');
-    g.addColorStop(0.55, '#0c567a');
-    g.addColorStop(0.84, '#083656');
-    g.addColorStop(1, '#06233a');
+    g.addColorStop(0, '#27dcff');
+    g.addColorStop(0.24, '#15b0ee');
+    g.addColorStop(0.6, '#0d7ec9');
+    g.addColorStop(1, '#0955a3');
     ctx.fillStyle = g;
     ctx.fillRect(TANK_LEFT, WATER_Y - 12, TANK_RIGHT - TANK_LEFT, WORLD_H - WATER_Y);
 
-    // Subtle soft atmospheric band beneath the surface waves
-    const surfGlow = ctx.createLinearGradient(0, WATER_Y, 0, WATER_Y + 115);
-    surfGlow.addColorStop(0, 'rgba(176, 250, 255, 0.24)');
-    surfGlow.addColorStop(1, 'rgba(176, 250, 255, 0)');
+    // Bright turquoise sunlit band beneath the waves
+    const surfGlow = ctx.createLinearGradient(0, WATER_Y, 0, WATER_Y + 130);
+    surfGlow.addColorStop(0, 'rgba(182, 255, 255, 0.34)');
+    surfGlow.addColorStop(1, 'rgba(182, 255, 255, 0)');
     ctx.fillStyle = surfGlow;
-    ctx.fillRect(TANK_LEFT, WATER_Y - 4, TANK_RIGHT - TANK_LEFT, 120);
+    ctx.fillRect(TANK_LEFT, WATER_Y - 4, TANK_RIGHT - TANK_LEFT, 130);
 
-    // Layer 1: Far distant trench cliffs (very faint for atmospheric perspective)
-    ctx.fillStyle = 'rgba(7, 45, 68, 0.28)';
+    // Layer 1: Playful rolling far blue reef hills
+    ctx.fillStyle = 'rgba(10, 92, 168, 0.42)';
     ctx.beginPath();
     ctx.moveTo(TANK_LEFT, FLOOR_Y + 20);
     ctx.lineTo(TANK_LEFT, 430);
     ctx.quadraticCurveTo(160, 345, 310, 445);
-    ctx.quadraticCurveTo(490, 330, 675, 435);
-    ctx.quadraticCurveTo(860, 310, 1020, 425);
-    ctx.quadraticCurveTo(1115, 375, TANK_RIGHT, 440);
+    ctx.quadraticCurveTo(490, 325, 675, 432);
+    ctx.quadraticCurveTo(860, 308, 1020, 422);
+    ctx.quadraticCurveTo(1115, 372, TANK_RIGHT, 438);
     ctx.lineTo(TANK_RIGHT, FLOOR_Y + 20);
     ctx.closePath();
     ctx.fill();
 
-    // Distant sunken shipwreck ribs & harbor arch silhouette in the deep haze
+    // Cute cartoon sunken shipwreck silhouette in deep blue haze
     ctx.save();
-    ctx.strokeStyle = 'rgba(6, 36, 56, 0.26)';
-    ctx.fillStyle = 'rgba(6, 36, 56, 0.22)';
+    ctx.strokeStyle = 'rgba(10, 74, 138, 0.36)';
     ctx.lineWidth = 6;
     ctx.lineCap = 'round';
-    // Tilted hull keel & ribs
     ctx.beginPath();
     ctx.moveTo(645, FLOOR_Y + 6);
     ctx.quadraticCurveTo(735, 575, 835, 595);
@@ -2528,78 +2558,127 @@
       ctx.quadraticCurveTo(rx - 10, base - 38, rx + 8, base - 64);
       ctx.stroke();
     }
-    // Faint broken mast
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(742, 588);
     ctx.lineTo(758, 488);
-    ctx.stroke();
-    ctx.beginPath();
     ctx.moveTo(724, 520);
     ctx.lineTo(786, 532);
     ctx.stroke();
     ctx.restore();
 
-    // Layer 2: Mid-ground reef ridge silhouettes
-    ctx.fillStyle = 'rgba(6, 38, 60, 0.42)';
+    // Layer 2: Mid-ground cartoon reef ridge
+    ctx.fillStyle = 'rgba(9, 76, 148, 0.5)';
     ctx.beginPath();
     ctx.moveTo(TANK_LEFT, FLOOR_Y + 20);
     ctx.lineTo(TANK_LEFT, 525);
-    ctx.quadraticCurveTo(185, 455, 340, 535);
-    ctx.quadraticCurveTo(510, 440, 695, 540);
-    ctx.quadraticCurveTo(890, 450, 1065, 528);
-    ctx.quadraticCurveTo(1125, 505, TANK_RIGHT, 535);
+    ctx.quadraticCurveTo(185, 452, 340, 532);
+    ctx.quadraticCurveTo(510, 438, 695, 536);
+    ctx.quadraticCurveTo(890, 448, 1065, 525);
+    ctx.quadraticCurveTo(1125, 500, TANK_RIGHT, 532);
     ctx.lineTo(TANK_RIGHT, FLOOR_Y + 20);
     ctx.closePath();
     ctx.fill();
 
-    // Faint hanging anchor silhouette on far left background
-    ctx.save();
-    ctx.strokeStyle = 'rgba(8, 36, 56, 0.25)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(118, WATER_Y + 8);
-    ctx.lineTo(118, 286);
-    ctx.stroke();
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(118, 294, 8, 0, Math.PI * 2);
-    ctx.moveTo(106, 306);
-    ctx.lineTo(130, 306);
-    ctx.moveTo(118, 302);
-    ctx.lineTo(118, 336);
-    ctx.moveTo(102, 326);
-    ctx.quadraticCurveTo(118, 348, 134, 326);
-    ctx.stroke();
-    ctx.restore();
+    // Playful drifting cartoon jellyfish floating gently in mid-background
+    const jellies = [
+      { x: 300, y: 265, s: 0.9, p: 0.5, c: '#ff9de2' },
+      { x: 750, y: 310, s: 0.72, p: 2.3, c: '#c79dff' },
+      { x: 960, y: 405, s: 0.65, p: 4.1, c: '#ffbe85' },
+    ];
+    for (const j of jellies) {
+      const jx = j.x + Math.sin(elapsed * 0.6 + j.p) * 18;
+      const jy = j.y + Math.sin(elapsed * 1.3 + j.p) * 14;
+      const pulse = 1 + Math.sin(elapsed * 2.8 + j.p) * 0.08;
+      ctx.save();
+      ctx.translate(jx, jy);
+      ctx.scale(j.s * pulse, j.s / pulse);
+      ctx.globalAlpha = 0.55;
+      // Wavy cartoon tentacles
+      ctx.strokeStyle = j.c;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      for (let t = -2; t <= 2; t++) {
+        ctx.beginPath();
+        ctx.moveTo(t * 5, 4);
+        ctx.quadraticCurveTo(
+          t * 5 + Math.sin(elapsed * 3.5 + t + j.p) * 5,
+          14,
+          t * 5 - Math.sin(elapsed * 3.5 + t + j.p) * 4,
+          24
+        );
+        ctx.stroke();
+      }
+      // Dome bell
+      ctx.fillStyle = j.c;
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 4, 15, Math.PI, 0, false);
+      ctx.quadraticCurveTo(0, 8, -15, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function drawFishSchools() {
     ctx.save();
     for (const sc of fishSchools) {
       const dir = sc.vx >= 0 ? 1 : -1;
-      ctx.fillStyle = sc.color;
       for (const f of sc.offsets) {
         const fx = sc.cx + f.dx;
-        const fy = sc.cy + f.dy + Math.sin(elapsed * 2.1 + f.p) * 5;
-        const s = sc.scale * f.sc * 9;
-        const tailWag = Math.sin(elapsed * 9 + f.p) * 0.28;
+        const fy = sc.cy + f.dy + Math.sin(elapsed * 2.4 + f.p) * 6;
+        const s = sc.scale * f.sc * 9.5;
+        const tailWag = Math.sin(elapsed * 10 + f.p) * 0.3;
 
         ctx.save();
         ctx.translate(fx, fy);
         ctx.scale(dir, 1);
 
-        // Streamlined body
+        // Cheerful wagging tail fin
+        ctx.fillStyle = sc.fin || sc.color;
+        ctx.strokeStyle = '#0c3554';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.ellipse(0, 0, s, s * 0.44, 0, 0, Math.PI * 2);
+        ctx.moveTo(-s * 0.72, 0);
+        ctx.lineTo(-s * 1.48, -s * (0.56 + tailWag));
+        ctx.lineTo(-s * 1.48, s * (0.56 - tailWag));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Rounded cartoon fish body
+        ctx.fillStyle = sc.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, s, s * 0.56, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Wagging tail fin
+        // Playful clownfish stripe
+        if (sc.stripe) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(0, 0, s, s * 0.56, 0, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.fillStyle = sc.stripe;
+          ctx.fillRect(-s * 0.22, -s, s * 0.28, s * 2);
+          ctx.restore();
+        }
+
+        // Crisp dark outline
         ctx.beginPath();
-        ctx.moveTo(-s * 0.82, 0);
-        ctx.lineTo(-s * 1.48, -s * (0.48 + tailWag));
-        ctx.lineTo(-s * 1.48, s * (0.48 - tailWag));
-        ctx.closePath();
+        ctx.ellipse(0, 0, s, s * 0.56, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Cute big cartoon eye
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(s * 0.44, -s * 0.14, s * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#0c2740';
+        ctx.beginPath();
+        ctx.arc(s * 0.5, -s * 0.14, s * 0.11, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.restore();
@@ -2817,45 +2896,59 @@
       const isFront = k.depth >= 0.55;
       if ((depthPass === 1) !== isFront) continue;
 
-      const alpha = isFront ? 0.68 : 0.42;
-      const light = isFront ? 36 : 26;
+      const light = isFront ? 48 : 38;
       const segH = k.h / k.segs;
       let px = k.x;
       let py = FLOOR_Y + 6;
+      const pts = [{ x: px, y: py }];
 
-      ctx.strokeStyle = `hsla(${k.hue}, 54%, ${light}%, ${alpha})`;
-      ctx.lineWidth = k.w;
+      const buildPath = () => {
+        px = k.x;
+        py = FLOOR_Y + 6;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        for (let s = 1; s <= k.segs; s++) {
+          const frac = s / k.segs;
+          const sway = Math.sin(elapsed * 1.65 + k.phase - frac * 2.2) * (10 + frac * 14);
+          const nx = k.x + sway;
+          const ny = FLOOR_Y + 6 - segH * s;
+          ctx.quadraticCurveTo(px, (py + ny) * 0.5, nx, ny);
+          px = nx;
+          py = ny;
+          if (pts.length <= s) pts.push({ x: nx, y: ny });
+        }
+      };
+
+      // Bold cartoon dark-teal outline stroke
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-
-      const pts = [{ x: px, y: py }];
-      for (let s = 1; s <= k.segs; s++) {
-        const frac = s / k.segs;
-        const sway = Math.sin(elapsed * 1.45 + k.phase - frac * 2.2) * (10 + frac * 14);
-        const nx = k.x + sway;
-        const ny = FLOOR_Y + 6 - segH * s;
-        ctx.quadraticCurveTo(px, (py + ny) * 0.5, nx, ny);
-        px = nx;
-        py = ny;
-        pts.push({ x: nx, y: ny });
-      }
+      buildPath();
+      ctx.strokeStyle = isFront ? '#0b473e' : 'rgba(10, 62, 60, 0.72)';
+      ctx.lineWidth = k.w + 4;
       ctx.stroke();
 
-      // Delicate alternating kelp fronds
+      // Vibrant juicy emerald kelp fill stroke
+      buildPath();
+      ctx.strokeStyle = `hsla(${k.hue}, 72%, ${light}%, ${isFront ? 0.96 : 0.76})`;
+      ctx.lineWidth = k.w;
+      ctx.stroke();
+
+      // Bouncy outlined leaf fronds
       if (k.hasLeaves) {
-        ctx.fillStyle = `hsla(${k.hue + 6}, 58%, ${light + 10}%, ${alpha * 0.9})`;
+        ctx.fillStyle = `hsla(${k.hue + 10}, 78%, ${light + 10}%, ${isFront ? 0.95 : 0.78})`;
+        ctx.strokeStyle = '#0c473e';
+        ctx.lineWidth = 1.6;
         for (let s = 1; s < pts.length; s++) {
           const p = pts[s];
           const side = s % 2 === 0 ? 1 : -1;
-          const flutter = Math.sin(elapsed * 2.2 + k.phase + s) * 0.25;
+          const flutter = Math.sin(elapsed * 2.4 + k.phase + s) * 0.25;
           ctx.save();
           ctx.translate(p.x, p.y);
-          ctx.rotate(side * 0.62 + flutter);
+          ctx.rotate(side * 0.58 + flutter);
           ctx.beginPath();
-          ctx.ellipse(side * 9, 0, 10, 3.6, 0, 0, Math.PI * 2);
+          ctx.ellipse(side * 10, 0, 11, 4.4, 0, 0, Math.PI * 2);
           ctx.fill();
+          ctx.stroke();
           ctx.restore();
         }
       }
@@ -2866,37 +2959,50 @@
   function drawCoralClusters() {
     ctx.save();
     for (const c of coralClusters) {
-      const sway = Math.sin(elapsed * 1.2 + c.phase) * 3;
+      const sway = Math.sin(elapsed * 1.4 + c.phase) * 3.5;
       const baseY = FLOOR_Y + 4;
       if (c.kind === 'fan') {
-        ctx.strokeStyle = `hsla(${c.hue}, 64%, 58%, 0.46)`;
-        ctx.lineWidth = 4;
         ctx.lineCap = 'round';
         for (let b = 0; b < c.branches; b++) {
-          const spread = (b - (c.branches - 1) * 0.5) * 11;
+          const spread = (b - (c.branches - 1) * 0.5) * 12;
           const tipX = c.x + spread + sway;
           const tipY = baseY - c.h * (0.72 + (b % 2) * 0.28);
+
+          // Bold cartoon outline
+          ctx.strokeStyle = '#0b3552';
+          ctx.lineWidth = 8.5;
           ctx.beginPath();
           ctx.moveTo(c.x, baseY);
           ctx.quadraticCurveTo(c.x + spread * 0.4, baseY - c.h * 0.45, tipX, tipY);
           ctx.stroke();
 
-          ctx.fillStyle = `hsla(${c.hue}, 74%, 68%, 0.52)`;
+          // Bright candy-coral branch
+          ctx.strokeStyle = `hsl(${c.hue}, 86%, 62%)`;
+          ctx.lineWidth = 5;
           ctx.beginPath();
-          ctx.arc(tipX, tipY, 3.2, 0, Math.PI * 2);
+          ctx.moveTo(c.x, baseY);
+          ctx.quadraticCurveTo(c.x + spread * 0.4, baseY - c.h * 0.45, tipX, tipY);
+          ctx.stroke();
+
+          ctx.fillStyle = `hsl(${c.hue}, 94%, 76%)`;
+          ctx.beginPath();
+          ctx.arc(tipX, tipY, 3.8, 0, Math.PI * 2);
           ctx.fill();
         }
       } else {
-        // Tube sponge cluster
+        // Vibrant cartoon tube sponge cluster
         for (let b = 0; b < c.branches; b++) {
-          const ox = (b - (c.branches - 1) * 0.5) * 9;
+          const ox = (b - (c.branches - 1) * 0.5) * 10;
           const th = c.h * (0.62 + ((b * 7) % 3) * 0.2);
-          ctx.fillStyle = `hsla(${c.hue}, 52%, 48%, 0.48)`;
-          roundRectPath(ctx, c.x + ox - 4, baseY - th, 8, th, 4);
+          ctx.fillStyle = `hsl(${c.hue}, 78%, 58%)`;
+          ctx.strokeStyle = '#0b3552';
+          ctx.lineWidth = 2.2;
+          roundRectPath(ctx, c.x + ox - 5, baseY - th, 10, th, 5);
           ctx.fill();
-          ctx.fillStyle = `hsla(${c.hue}, 62%, 70%, 0.42)`;
+          ctx.stroke();
+          ctx.fillStyle = `hsl(${c.hue}, 90%, 78%)`;
           ctx.beginPath();
-          ctx.ellipse(c.x + ox, baseY - th + 1, 3.5, 2, 0, 0, Math.PI * 2);
+          ctx.ellipse(c.x + ox, baseY - th + 1.5, 4, 2.2, 0, 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -3091,61 +3197,103 @@
   }
 
   function drawDocks() {
-    // Draw subtle START spawn position beacon pads behind each pod's initial location
+    // Draw clear START spawn position pads behind each pod's initial location
     if (mode === 'playing' || mode === 'paused') {
       for (const p of pods) {
         const meta = POD_TYPES[p.type];
         ctx.save();
-        ctx.strokeStyle = `${meta.shell}66`;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([4, 4]);
+        ctx.fillStyle = `${meta.shell}22`;
+        ctx.strokeStyle = `${meta.rim}bb`;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 5]);
         ctx.beginPath();
-        ctx.arc(p.spawnX, p.spawnY, p.r + 4, 0, Math.PI * 2);
+        ctx.arc(p.spawnX, p.spawnY, p.r + 5, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = 'rgba(218, 248, 255, 0.72)';
+        ctx.fillStyle = '#093452';
+        roundRectPath(ctx, p.spawnX - 23, p.spawnY + p.r + 6, 46, 15, 7.5);
+        ctx.fill();
+        ctx.fillStyle = '#e8fbff';
         ctx.font = '800 8.5px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('START', p.spawnX, p.spawnY + p.r + 14);
+        ctx.fillText('START', p.spawnX, p.spawnY + p.r + 13.5);
         ctx.restore();
       }
     }
 
     for (const d of docks) {
       const meta = POD_TYPES[d.type];
-      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.6 + d.pulse);
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * 4.2 + d.pulse);
       const locked = d.occupiedBy !== null;
 
       ctx.save();
-      // Glowing capture halo
-      const rg = ctx.createRadialGradient(d.x, d.y, 12, d.x, d.y, locked ? 68 : 62 + pulse * 14);
-      rg.addColorStop(0, locked ? `${meta.glow}aa` : `${meta.glow}55`);
+      // High-visibility pulsing destination glow halo
+      const rg = ctx.createRadialGradient(d.x, d.y, 12, d.x, d.y, locked ? 74 : 70 + pulse * 18);
+      rg.addColorStop(0, locked ? `${meta.glow}cc` : `${meta.glow}88`);
+      rg.addColorStop(0.55, `${meta.shell}33`);
       rg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = rg;
       ctx.beginPath();
-      ctx.arc(d.x, d.y, locked ? 68 : 76, 0, Math.PI * 2);
+      ctx.arc(d.x, d.y, locked ? 74 : 88, 0, Math.PI * 2);
       ctx.fill();
 
-      // Dashed brass docking cradle ring
-      ctx.strokeStyle = locked ? meta.glow : meta.shell;
-      ctx.lineWidth = locked ? 4 : 3;
-      ctx.setLineDash(locked ? [] : [9, 7]);
+      // Bold cartoon beacon portal outer outline + ring
+      ctx.strokeStyle = '#0b3552';
+      ctx.lineWidth = locked ? 9 : 8;
       ctx.beginPath();
-      ctx.arc(d.x, d.y, 38 + (locked ? 0 : pulse * 3), 0, Math.PI * 2);
+      ctx.arc(d.x, d.y, 38 + (locked ? 0 : pulse * 3.5), 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = locked ? '#6ef7b2' : meta.shell;
+      ctx.lineWidth = locked ? 5 : 4;
+      ctx.setLineDash(locked ? [] : [11, 7]);
+      ctx.lineDashOffset = -elapsed * 24;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, 38 + (locked ? 0 : pulse * 3.5), 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Subtle inner label
-      ctx.fillStyle = locked ? '#ffffff' : meta.rim;
-      ctx.font = '800 10px "Segoe UI", system-ui, sans-serif';
+      // Inner bright target bullseye ring
+      if (!locked) {
+        ctx.fillStyle = `${meta.shell}26`;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, 30, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Clearly visible bouncing cartoon pointer chevron above undocked destinations
+      if (!locked) {
+        const bounce = Math.sin(elapsed * 5.2 + d.pulse) * 5;
+        const ay = d.y - 54 + bounce;
+        ctx.fillStyle = meta.glow;
+        ctx.strokeStyle = '#0b3552';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(d.x - 10, ay - 8);
+        ctx.lineTo(d.x + 10, ay - 8);
+        ctx.lineTo(d.x, ay + 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Bold outlined FINISH · DOCK badge
+      const label = locked ? '✓ LOCKED!' : 'FINISH · DOCK';
+      ctx.font = '900 10px "Segoe UI", system-ui, sans-serif';
+      const lw = ctx.measureText(label).width + 18;
+      const ly = d.y - 76 + (locked ? 0 : Math.sin(elapsed * 5.2 + d.pulse) * 3);
+      ctx.fillStyle = locked ? '#128a58' : '#0b3552';
+      roundRectPath(ctx, d.x - lw * 0.5, ly - 10, lw, 20, 10);
+      ctx.fill();
+      ctx.strokeStyle = locked ? '#a8ffd3' : meta.shell;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      if (!locked) {
-        ctx.fillText('FINISH · DOCK', d.x, d.y - 48);
-      } else {
-        ctx.fillText('✓ LOCKED', d.x, d.y - 49);
-      }
+      ctx.fillText(label, d.x, ly);
       ctx.restore();
     }
   }
@@ -3246,9 +3394,9 @@
       ctx.fillRect(o.x, o.y + o.h - 10, o.w, 10);
       ctx.restore();
 
-      // Crisp silhouette rim
-      ctx.strokeStyle = 'rgba(176, 228, 240, 0.32)';
-      ctx.lineWidth = 2;
+      // Crisp bold cartoon rock outline
+      ctx.strokeStyle = '#0b3552';
+      ctx.lineWidth = 3.2;
       roundRectPath(ctx, o.x, o.y, o.w, o.h, 12);
       ctx.stroke();
 
@@ -3396,8 +3544,8 @@
   }
 
   function drawSeabed() {
-    // Back dune ridge for soft layered sand depth
-    ctx.fillStyle = '#a99160';
+    // Cheerful layered golden cartoon sand dune ridge
+    ctx.fillStyle = '#e8c468';
     ctx.beginPath();
     ctx.moveTo(TANK_LEFT, WORLD_H);
     ctx.lineTo(TANK_LEFT, FLOOR_Y - 5);
@@ -3409,12 +3557,12 @@
     ctx.closePath();
     ctx.fill();
 
-    // Primary sunlit ocean floor sand
+    // Primary vibrant sunny cartoon ocean floor sand
     const sg = ctx.createLinearGradient(0, FLOOR_Y - 12, 0, WORLD_H);
-    sg.addColorStop(0, '#d8c28c');
-    sg.addColorStop(0.28, '#b89c66');
-    sg.addColorStop(0.68, '#876d40');
-    sg.addColorStop(1, '#544326');
+    sg.addColorStop(0, '#ffe184');
+    sg.addColorStop(0.28, '#f0bc52');
+    sg.addColorStop(0.7, '#c78c32');
+    sg.addColorStop(1, '#8c5a18');
     ctx.fillStyle = sg;
     ctx.beginPath();
     ctx.moveTo(TANK_LEFT, WORLD_H);
@@ -3426,6 +3574,17 @@
     ctx.lineTo(TANK_RIGHT, WORLD_H);
     ctx.closePath();
     ctx.fill();
+
+    // Crisp cartoon sand crest outline
+    ctx.strokeStyle = '#734b18';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let x = TANK_LEFT; x <= TANK_RIGHT; x += 32) {
+      const bump = Math.sin(x * 0.014) * 3.5 + Math.cos(x * 0.032) * 2;
+      if (x === TANK_LEFT) ctx.moveTo(x, FLOOR_Y + bump);
+      else ctx.lineTo(x, FLOOR_Y + bump);
+    }
+    ctx.stroke();
 
     // Animated dancing underwater caustics shimmering across the sand crest
     ctx.save();
@@ -3462,27 +3621,36 @@
       ctx.rotate(p.tilt);
 
       if (p.kind === 'rock') {
-        ctx.fillStyle = 'rgba(54, 72, 82, 0.72)';
+        ctx.fillStyle = '#4f6d82';
+        ctx.strokeStyle = '#0b3552';
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.ellipse(0, 0, p.size, p.size * 0.52, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = 'rgba(146, 178, 188, 0.35)';
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(182, 224, 240, 0.45)';
         ctx.beginPath();
-        ctx.ellipse(-p.size * 0.25, -p.size * 0.16, p.size * 0.45, p.size * 0.18, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(-p.size * 0.25, -p.size * 0.16, p.size * 0.42, p.size * 0.16, -0.2, 0, Math.PI * 2);
         ctx.fill();
       } else if (p.kind === 'pebble') {
-        ctx.fillStyle = `hsla(${p.hue}, 18%, 48%, 0.62)`;
+        ctx.fillStyle = `hsl(${p.hue}, 28%, 62%)`;
+        ctx.strokeStyle = '#1b415a';
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.ellipse(0, 0, p.size * 0.7, p.size * 0.38, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
       } else if (p.kind === 'shell') {
-        ctx.fillStyle = 'rgba(248, 224, 198, 0.78)';
+        ctx.fillStyle = '#ffe5cc';
+        ctx.strokeStyle = '#995c40';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(0, 2, p.size * 0.75, Math.PI, 0, false);
+        ctx.arc(0, 2, p.size * 0.78, Math.PI, 0, false);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = 'rgba(176, 128, 102, 0.55)';
-        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(176, 112, 82, 0.65)';
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.moveTo(0, 2);
         ctx.lineTo(-p.size * 0.35, -p.size * 0.4);
@@ -3492,16 +3660,19 @@
         ctx.lineTo(p.size * 0.35, -p.size * 0.4);
         ctx.stroke();
       } else if (p.kind === 'starfish') {
-        ctx.fillStyle = `hsla(${p.hue}, 78%, 62%, 0.82)`;
+        ctx.fillStyle = `hsl(${p.hue}, 92%, 62%)`;
+        ctx.strokeStyle = '#803514';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
         for (let arm = 0; arm < 10; arm++) {
-          const r = arm % 2 === 0 ? p.size * 0.9 : p.size * 0.38;
+          const r = arm % 2 === 0 ? p.size * 0.96 : p.size * 0.4;
           const a = (arm / 10) * Math.PI * 2 - Math.PI * 0.5;
-          if (arm === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r * 0.55);
-          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.55);
+          if (arm === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r * 0.58);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.58);
         }
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
       }
       ctx.restore();
     }
@@ -3718,11 +3889,17 @@
       ctx.fill();
       ctx.restore();
 
-      // Outer rim stroke + brass rivets
-      ctx.strokeStyle = meta.rim;
-      ctx.lineWidth = 2;
+      // Bold cartoon dark outline + glossy inner rim + brass rivets
+      ctx.strokeStyle = '#0b3552';
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.arc(0, 0, p.r - 1, 0, Math.PI * 2);
+      ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = meta.rim;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.r - 2.2, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.fillStyle = meta.shellDark;
@@ -3837,7 +4014,7 @@
   function drawWaterSurface() {
     ctx.save();
 
-    // Soft shimmering sky-reflection band immediately beneath the waves
+    // Glossy cartoon sky-reflection crest band beneath the waves
     ctx.beginPath();
     for (let x = TANK_LEFT; x <= TANK_RIGHT; x += 12) {
       const y = waterSurfaceY(x);
@@ -3845,18 +4022,18 @@
       else ctx.lineTo(x, y);
     }
     for (let x = TANK_RIGHT; x >= TANK_LEFT; x -= 12) {
-      ctx.lineTo(x, waterSurfaceY(x) + 18 + Math.sin(elapsed * 2.4 + x * 0.03) * 2);
+      ctx.lineTo(x, waterSurfaceY(x) + 20 + Math.sin(elapsed * 2.6 + x * 0.035) * 3);
     }
     ctx.closePath();
-    const sheenGrad = ctx.createLinearGradient(0, WATER_Y - 6, 0, WATER_Y + 24);
-    sheenGrad.addColorStop(0, 'rgba(220, 252, 255, 0.42)');
-    sheenGrad.addColorStop(1, 'rgba(92, 224, 242, 0.04)');
+    const sheenGrad = ctx.createLinearGradient(0, WATER_Y - 6, 0, WATER_Y + 28);
+    sheenGrad.addColorStop(0, 'rgba(232, 255, 255, 0.7)');
+    sheenGrad.addColorStop(1, 'rgba(62, 232, 255, 0.08)');
     ctx.fillStyle = sheenGrad;
     ctx.fill();
 
-    // Aqua underside refraction wave lip
-    ctx.strokeStyle = 'rgba(116, 232, 248, 0.55)';
-    ctx.lineWidth = 9;
+    // Bright turquoise cartoon wave lip
+    ctx.strokeStyle = '#38e8ff';
+    ctx.lineWidth = 10;
     ctx.lineCap = 'round';
     ctx.beginPath();
     for (let x = TANK_LEFT; x <= TANK_RIGHT; x += 12) {
@@ -3866,9 +4043,9 @@
     }
     ctx.stroke();
 
-    // Crisp sunlit white foam crest line
-    ctx.strokeStyle = 'rgba(244, 253, 255, 0.94)';
-    ctx.lineWidth = 4.5;
+    // Crisp bouncy cartoon dark-aqua outline behind white foam
+    ctx.strokeStyle = 'rgba(13, 102, 152, 0.55)';
+    ctx.lineWidth = 8.5;
     ctx.beginPath();
     for (let x = TANK_LEFT; x <= TANK_RIGHT; x += 10) {
       const y = waterSurfaceY(x);
@@ -3877,16 +4054,34 @@
     }
     ctx.stroke();
 
-    // Sparkling glint streaks along wave crests
-    ctx.strokeStyle = 'rgba(255, 253, 235, 0.72)';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 8; i++) {
-      const gx = TANK_LEFT + 70 + ((i * 155 + elapsed * 22) % (TANK_RIGHT - TANK_LEFT - 140));
-      const gy = waterSurfaceY(gx) + 1;
+    // Crisp sunlit white foam crest line
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (let x = TANK_LEFT; x <= TANK_RIGHT; x += 10) {
+      const y = waterSurfaceY(x);
+      if (x === TANK_LEFT) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Playful sparkling 4-point cartoon glints dancing along the waves
+    ctx.fillStyle = '#fffde6';
+    for (let i = 0; i < 9; i++) {
+      const gx = TANK_LEFT + 70 + ((i * 145 + elapsed * 24) % (TANK_RIGHT - TANK_LEFT - 140));
+      const gy = waterSurfaceY(gx) - 1;
+      const sz = 3.5 + Math.sin(elapsed * 5 + i * 1.7) * 1.5;
       ctx.beginPath();
-      ctx.moveTo(gx - 14, gy);
-      ctx.lineTo(gx + 14, gy);
-      ctx.stroke();
+      ctx.moveTo(gx, gy - sz * 1.6);
+      ctx.lineTo(gx + sz * 0.45, gy - sz * 0.45);
+      ctx.lineTo(gx + sz * 1.6, gy);
+      ctx.lineTo(gx + sz * 0.45, gy + sz * 0.45);
+      ctx.lineTo(gx, gy + sz * 1.6);
+      ctx.lineTo(gx - sz * 0.45, gy + sz * 0.45);
+      ctx.lineTo(gx - sz * 1.6, gy);
+      ctx.lineTo(gx - sz * 0.45, gy - sz * 0.45);
+      ctx.closePath();
+      ctx.fill();
     }
 
     ctx.restore();
