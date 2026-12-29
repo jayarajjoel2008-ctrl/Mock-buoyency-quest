@@ -303,7 +303,7 @@
         { mode: 'oscillate', x: 640, w: 34, h: 162, minY: WATER_Y + 4, maxY: FLOOR_Y - 166, speed: 1.0, phase: 0.4 },
       ],
       platforms: [
-        { axis: 'x', x: 460, y: 454, w: 150, h: 26, minPos: 375, maxPos: 545, speed: 0.9, phase: 1.2 },
+        { axis: 'x', x: 420, y: 454, w: 140, h: 26, minPos: 360, maxPos: 475, speed: 0.9, phase: 1.2 },
       ],
       switches: [
         { id: 'swFinalLock', x: 300, y: 388, r: 26, color: '#f5b942', label: 'LOCK', action: 'openGate', targetId: 'finalLock', pressed: false },
@@ -505,6 +505,11 @@
   let activePodIdx = 0;
   let hitFlash = 0;
   let screenShake = 0;
+  let stageFade = 0;
+  let bannerTimer = 0;
+  let bannerText = '';
+  let bannerSub = '';
+  const MAX_PARTICLES = 240;
   let toastText = '';
   let toastTimer = 0;
 
@@ -628,7 +633,7 @@
   }
 
   function spawnBubble(x, y, vx = 0, vy = -40, r = 3, color = 'rgba(220,250,255,0.75)') {
-    if (particles.length > 260) return;
+    if (particles.length >= MAX_PARTICLES) return;
     particles.push({
       kind: 'bubble',
       x,
@@ -640,6 +645,44 @@
       maxLife: 1.6,
       color,
     });
+  }
+
+  function spawnCelebrationBurst(x, y, accentColor = '#ffe38e') {
+    const colors = [accentColor, '#4cf7de', '#ffd166', '#ffffff'];
+    for (let i = 0; i < 24; i++) {
+      if (particles.length >= MAX_PARTICLES) break;
+      const ang = (i / 24) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const spd = 75 + Math.random() * 145;
+      particles.push({
+        kind: i % 3 === 0 ? 'bubble' : 'spark',
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 35,
+        r: 2.5 + Math.random() * 3.5,
+        life: 0.65 + Math.random() * 0.55,
+        maxLife: 1.2,
+        color: colors[i % colors.length],
+      });
+    }
+    particles.push({
+      kind: 'ring',
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      r: 14,
+      life: 0.7,
+      maxLife: 0.7,
+      color: accentColor,
+    });
+  }
+
+  function pruneWake(wake, dt) {
+    for (let i = wake.length - 1; i >= 0; i--) {
+      wake[i].life -= dt;
+      if (wake[i].life <= 0) wake.splice(i, 1);
+    }
   }
 
   function getLocalWaterDensity(y) {
@@ -915,6 +958,10 @@
     hull = maxHull;
     hitFlash = 0;
     screenShake = 0;
+    stageFade = 0.45;
+    bannerText = `LEVEL ${stageIdx + 1}`;
+    bannerSub = st.name;
+    bannerTimer = mode === 'playing' ? 1.85 : 0;
     particles = [];
     floatingTexts = [];
     waveY.fill(0);
@@ -1602,6 +1649,8 @@
 
     if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt);
     if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 26);
+    if (stageFade > 0) stageFade = Math.max(0, stageFade - dt * 1.45);
+    if (bannerTimer > 0) bannerTimer = Math.max(0, bannerTimer - dt);
     if (toastTimer > 0) toastTimer = Math.max(0, toastTimer - dt);
 
     // Move clouds
@@ -1724,8 +1773,7 @@
         demo.propPhase += dt * 7;
         demo.wake.push({ x: demo.x, y: demo.y, life: 0.65, maxLife: 0.65, r: demo.r * 0.52 });
         if (demo.wake.length > 26) demo.wake.shift();
-        for (const w of demo.wake) w.life -= dt;
-        demo.wake = demo.wake.filter((w) => w.life > 0);
+        pruneWake(demo.wake, dt);
         if (Math.random() < dt * 9) {
           spawnBubble(demo.x + (Math.random() - 0.5) * 18, demo.y + demo.r * 0.6, 0, -45, 2.5);
         }
@@ -1974,8 +2022,7 @@
           if (pod.wake.length > 24) pod.wake.shift();
         }
       }
-      for (const w of pod.wake) w.life -= dt;
-      if (pod.wake.length > 0) pod.wake = pod.wake.filter((w) => w.life > 0);
+      pruneWake(pod.wake, dt);
 
       // Keep inside tank walls and seabed floor (post-slosh/wake pass handled in iterative solver below)
 
@@ -1999,17 +2046,7 @@
           stageScore += 200;
           Sound.dock();
           spawnFloatingText(sw.x, sw.y - 26, '+200 · ' + sw.label + ' ON', sw.color);
-          particles.push({
-            kind: 'ring',
-            x: sw.x,
-            y: sw.y,
-            vx: 0,
-            vy: 0,
-            r: sw.r * 0.6,
-            life: 0.6,
-            maxLife: 0.6,
-            color: sw.color,
-          });
+          spawnCelebrationBurst(sw.x, sw.y, sw.color);
           if (sw.action === 'openGate') {
             const targetGate = gates.find((g) => g.id === sw.targetId);
             if (targetGate) targetGate.open = true;
@@ -2043,21 +2080,8 @@
           d.occupiedBy = pod.id;
           stageScore += 500;
           spawnFloatingText(d.x, d.y - 30, '+500 DOCKED', POD_TYPES[pod.type].glow);
+          spawnCelebrationBurst(d.x, d.y, POD_TYPES[pod.type].glow);
           Sound.dock();
-          for (let i = 0; i < 16; i++) {
-            const ang = (i / 16) * Math.PI * 2;
-            particles.push({
-              kind: 'spark',
-              x: d.x,
-              y: d.y,
-              vx: Math.cos(ang) * (70 + Math.random() * 80),
-              vy: Math.sin(ang) * (70 + Math.random() * 80),
-              r: 3 + Math.random() * 2.5,
-              life: 0.65,
-              maxLife: 0.65,
-              color: POD_TYPES[pod.type].glow,
-            });
-          }
           syncHud();
           // Select next undocked pod automatically
           if (pods.some((p) => !p.docked)) {
@@ -2231,6 +2255,20 @@
     // Subtle in-world tip toast near top of water tank
     if (toastTimer > 0 && mode === 'playing') {
       drawToast();
+    }
+
+    // Animated stage-start banner
+    if (bannerTimer > 0 && mode === 'playing') {
+      drawStageBanner();
+    }
+
+    // Smooth aqua stage-transition curtain fade
+    if (stageFade > 0) {
+      ctx.save();
+      roundRectPath(ctx, TANK_LEFT, 16, TANK_RIGHT - TANK_LEFT, WORLD_H - 32, 22);
+      ctx.fillStyle = `rgba(12, 62, 86, ${stageFade})`;
+      ctx.fill();
+      ctx.restore();
     }
 
     // Brief damage flash
@@ -3692,6 +3730,32 @@
       ctx.stroke();
     }
 
+    ctx.restore();
+  }
+
+  function drawStageBanner() {
+    const t = bannerTimer;
+    const alpha = t > 1.5 ? (1.85 - t) / 0.35 : Math.min(1, t / 0.55);
+    const slideY = (1 - Math.min(1, (1.85 - t) / 0.3)) * -18;
+    ctx.save();
+    ctx.globalAlpha = clamp(alpha, 0, 1);
+    const bx = WORLD_W * 0.5;
+    const by = WORLD_H * 0.43 + slideY;
+    ctx.fillStyle = 'rgba(7, 27, 40, 0.78)';
+    roundRectPath(ctx, bx - 165, by - 36, 330, 72, 20);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(121, 255, 234, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffe28c';
+    ctx.font = '800 12px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(bannerText, bx, by - 14);
+    ctx.fillStyle = '#f2fcff';
+    ctx.font = '800 22px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(bannerSub, bx, by + 12);
     ctx.restore();
   }
 
