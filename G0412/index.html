@@ -36,9 +36,9 @@
           <span class="hud-label">SCORE</span>
           <strong id="hudScore">0</strong>
         </div>
-        <div class="hud-pill">
+        <div class="hud-pill timer-pill" id="hudTimePill" title="Level countdown timer">
           <span class="hud-label">TIME</span>
-          <strong id="hudTime">00:00</strong>
+          <strong id="hudTime">01:15</strong>
         </div>
         <div class="hud-pill">
           <span class="hud-label">DOCKED</span>
@@ -153,26 +153,57 @@
         <h2 id="clearTitle">Harbor Secured</h2>
         <div class="stat-row">
           <div class="stat-box">
-            <span class="stat-label">Score</span>
+            <span class="stat-label">Stage Score</span>
             <strong id="clearScore">0</strong>
           </div>
           <div class="stat-box">
-            <span class="stat-label">Time</span>
-            <strong id="clearTime">00:18</strong>
+            <span class="stat-label">Clear Time</span>
+            <strong id="clearTime">18.4s</strong>
           </div>
           <div class="stat-box">
-            <span class="stat-label">Air Left</span>
-            <strong id="clearAir">∞</strong>
+            <span class="stat-label">Best Time</span>
+            <strong id="clearBestTime">18.4s</strong>
           </div>
           <div class="stat-box">
             <span class="stat-label">Rating</span>
             <strong id="clearStars">★★★</strong>
           </div>
         </div>
+        <div class="score-breakdown" id="scoreBreakdown">
+          <div class="bd-row"><span>Level Clear</span><strong id="bdClear">+300</strong></div>
+          <div class="bd-row"><span>Objectives (Docks &amp; Switches)</span><strong id="bdObj">+500</strong></div>
+          <div class="bd-row"><span>Accuracy (<em id="bdAccPct">100%</em>)</span><strong id="bdAcc">+300</strong></div>
+          <div class="bd-row"><span>Resource Efficiency (<em id="bdEffPct">100%</em>)</span><strong id="bdEff">+200</strong></div>
+          <div class="bd-row"><span>Countdown Time Bonus</span><strong id="bdTime">+456</strong></div>
+        </div>
         <div class="btn-row">
           <button id="btnReplayStage" class="secondary-btn" type="button">↺ Replay</button>
           <button id="btnNextStage" class="primary-btn" type="button">Next Stage →</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Time Out Overlay -->
+    <div id="timeoutOverlay" class="overlay hidden">
+      <div class="overlay-card compact-card">
+        <div class="badge danger-badge">TIME EXPIRED</div>
+        <h2 id="timeoutTitle">Out of Time!</h2>
+        <p class="subtitle">The countdown reached 00:00 before all pods docked.</p>
+        <div class="stat-row">
+          <div class="stat-box">
+            <span class="stat-label">Level</span>
+            <strong id="timeoutLevel">1 / 7</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Docked</span>
+            <strong id="timeoutDocked">0 / 1</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Score</span>
+            <strong id="timeoutScore">0</strong>
+          </div>
+        </div>
+        <button id="btnTimeoutRetry" class="primary-btn" type="button">↺ Retry Level</button>
       </div>
     </div>
 
@@ -186,6 +217,10 @@
           <div class="stat-box">
             <span class="stat-label">Total Score</span>
             <strong id="victoryScore">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Best Score</span>
+            <strong id="victoryBest">0</strong>
           </div>
           <div class="stat-box">
             <span class="stat-label">Total Time</span>

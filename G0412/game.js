@@ -61,6 +61,7 @@
       pressureChallenge: false,
       depthZones: null,
       parTime: 18,
+      timeLimit: 75,
       airLimit: null, // Unlimited air on guided beginner stage
       guided: true,
       currents: [
@@ -90,6 +91,7 @@
       pressureChallenge: false,
       depthZones: null,
       parTime: 30,
+      timeLimit: 80,
       airLimit: 65, // Strict buoyancy resource limit!
       guided: false,
       currents: [
@@ -127,6 +129,7 @@
       pressureChallenge: false,
       depthZones: null,
       parTime: 36,
+      timeLimit: 95,
       airLimit: 180,
       guided: false,
       currents: [
@@ -165,6 +168,7 @@
         { name: 'HIGH PRESSURE', y1: 470, y2: FLOOR_Y, density: 1.42, atm: 3.9, tint: 'rgba(224, 96, 68, 0.14)', danger: true },
       ],
       parTime: 30,
+      timeLimit: 80,
       airLimit: 125,
       guided: false,
       currents: [
@@ -196,6 +200,7 @@
       pressureChallenge: false,
       depthZones: null,
       parTime: 36,
+      timeLimit: 90,
       airLimit: 135,
       guided: false,
       currents: [
@@ -230,6 +235,7 @@
       pressureChallenge: false,
       depthZones: null,
       parTime: 48,
+      timeLimit: 115,
       airLimit: 155,
       guided: false,
       currents: [
@@ -276,6 +282,7 @@
         { name: 'TRENCH', y1: 495, y2: FLOOR_Y, density: 1.40, atm: 4.1, tint: 'rgba(224, 96, 68, 0.15)', danger: true },
       ],
       parTime: 65,
+      timeLimit: 140,
       airLimit: 220,
       guided: false,
       currents: [
@@ -402,6 +409,7 @@
   const controlPanel = document.getElementById('controlPanel');
   const titleOverlay = document.getElementById('titleOverlay');
   const clearOverlay = document.getElementById('clearOverlay');
+  const timeoutOverlay = document.getElementById('timeoutOverlay');
   const victoryOverlay = document.getElementById('victoryOverlay');
 
   const hudStage = document.getElementById('hudStage');
@@ -413,6 +421,7 @@
   const hudResource = document.getElementById('hudResource');
   const hudScore = document.getElementById('hudScore');
   const hudDocked = document.getElementById('hudDocked');
+  const hudTimePill = document.getElementById('hudTimePill');
   const hudTime = document.getElementById('hudTime');
   const hullPips = document.getElementById('hullPips');
 
@@ -439,22 +448,44 @@
   const clearTitle = document.getElementById('clearTitle');
   const clearScore = document.getElementById('clearScore');
   const clearTime = document.getElementById('clearTime');
-  const clearAir = document.getElementById('clearAir');
+  const clearBestTime = document.getElementById('clearBestTime');
   const clearStars = document.getElementById('clearStars');
+  const bdClear = document.getElementById('bdClear');
+  const bdObj = document.getElementById('bdObj');
+  const bdAccPct = document.getElementById('bdAccPct');
+  const bdAcc = document.getElementById('bdAcc');
+  const bdEffPct = document.getElementById('bdEffPct');
+  const bdEff = document.getElementById('bdEff');
+  const bdTime = document.getElementById('bdTime');
+  const timeoutLevel = document.getElementById('timeoutLevel');
+  const timeoutDocked = document.getElementById('timeoutDocked');
+  const timeoutScore = document.getElementById('timeoutScore');
+  const btnTimeoutRetry = document.getElementById('btnTimeoutRetry');
   const victoryScore = document.getElementById('victoryScore');
+  const victoryBest = document.getElementById('victoryBest');
   const victoryTime = document.getElementById('victoryTime');
   const victoryStars = document.getElementById('victoryStars');
 
   // ---- Game State ----
-  let mode = 'title'; // 'title' | 'playing' | 'clear' | 'victory'
+  let mode = 'title'; // 'title' | 'playing' | 'clear' | 'timeout' | 'victory'
   let stageIdx = 0;
   let elapsed = 0;
   let stageTime = 0;
+  let timeRemaining = 75;
+  let lastCountdownBeep = 99;
   let totalTime = 0;
   let totalScore = 0;
   let stageScore = 0;
+  let hardBumps = 0;
   let totalStars = 0;
   let stageStars = [];
+  let bestTimes = [];
+  let bestScore = 0;
+  try {
+    bestScore = Number(window.localStorage.getItem('ballastBay_bestScore') || 0) || 0;
+    const savedTimes = window.localStorage.getItem('ballastBay_bestTimes');
+    if (savedTimes) bestTimes = JSON.parse(savedTimes);
+  } catch (_) {}
   let airMax = null; // null = unlimited (Level 1), number = strict budget
   let airRemaining = Infinity;
   let outOfAirWarned = false;
@@ -860,7 +891,10 @@
     stageIdx = clamp(index, 0, STAGES.length - 1);
     const st = STAGES[stageIdx];
     stageTime = 0;
+    timeRemaining = st.timeLimit || 90;
+    lastCountdownBeep = 99;
     stageScore = 0;
+    hardBumps = 0;
     airMax = st.airLimit !== undefined ? st.airLimit : null;
     airRemaining = airMax === null ? Infinity : airMax;
     outOfAirWarned = false;
@@ -1028,13 +1062,21 @@
     hudBuoyPill.classList.add(pod.buoyState);
   }
 
+  function updateTimerUI() {
+    hudTime.textContent = formatTime(timeRemaining);
+    if (hudTimePill) {
+      hudTimePill.classList.toggle('critical', timeRemaining <= 10);
+      hudTimePill.classList.toggle('low', timeRemaining > 10 && timeRemaining <= 20);
+    }
+  }
+
   function syncHud() {
     hudStage.textContent = `${stageIdx + 1} / ${STAGES.length}`;
     hudStageName.textContent = STAGES[stageIdx].name;
     const dockedCount = pods.filter((p) => p.docked).length;
     hudDocked.textContent = `${dockedCount} / ${pods.length}`;
     hudScore.textContent = String(totalScore + stageScore);
-    hudTime.textContent = formatTime(stageTime);
+    updateTimerUI();
     updateResourceUI();
     updateBuoyHudUI(pods[activePodIdx]);
 
@@ -1079,6 +1121,7 @@
     stageStars = [];
     titleOverlay.classList.add('hidden');
     clearOverlay.classList.add('hidden');
+    timeoutOverlay.classList.add('hidden');
     victoryOverlay.classList.add('hidden');
     hud.classList.remove('hidden');
     controlPanel.classList.remove('hidden');
@@ -1086,14 +1129,46 @@
     loadStage(0, true);
   }
 
+  function triggerTimeOut() {
+    mode = 'timeout';
+    Sound.hurt();
+    const dockedCount = pods.filter((p) => p.docked).length;
+    timeoutLevel.textContent = `${stageIdx + 1} / ${STAGES.length}`;
+    timeoutDocked.textContent = `${dockedCount} / ${pods.length}`;
+    timeoutScore.textContent = String(totalScore + stageScore);
+    timeoutOverlay.classList.remove('hidden');
+  }
+
   function triggerStageClear() {
     const st = STAGES[stageIdx];
-    const stars = (hull === maxHull ? 1 : 0) + (stageTime <= st.parTime ? 1 : 0) + 1;
-    const timeBonus = Math.round(Math.max(0, st.parTime - stageTime) * 15);
-    const hullBonus = hull * 150;
-    const airBonus = airMax === null ? 200 : Math.round(Math.max(0, airRemaining) * 10);
-    stageScore += timeBonus + hullBonus + airBonus;
+    const objScore = stageScore;
+    const levelBase = (stageIdx + 1) * 300;
+    const accuracyPct = clamp(100 - hardBumps * 10 - (maxHull - hull) * 20, 0, 100);
+    const accuracyBonus = Math.round(accuracyPct * 3);
+    const effPct = airMax === null ? 100 : Math.round(clamp((airRemaining / airMax) * 100, 0, 100));
+    const efficiencyBonus = airMax === null ? 200 : Math.round(Math.max(0, airRemaining) * 10);
+    const timeBonus = Math.round(Math.max(0, timeRemaining) * 8);
+
+    stageScore = levelBase + objScore + accuracyBonus + efficiencyBonus + timeBonus;
     totalScore += stageScore;
+
+    // Persist personal best score & completion time safely
+    if (totalScore > bestScore) {
+      bestScore = totalScore;
+    }
+    const prevBest = bestTimes[stageIdx];
+    if (typeof prevBest !== 'number' || stageTime < prevBest) {
+      bestTimes[stageIdx] = Number(stageTime.toFixed(1));
+    }
+    try {
+      window.localStorage.setItem('ballastBay_bestScore', String(bestScore));
+      window.localStorage.setItem('ballastBay_bestTimes', JSON.stringify(bestTimes));
+    } catch (_) {}
+
+    const stars =
+      1 +
+      (accuracyPct >= 80 && hull === maxHull ? 1 : 0) +
+      (stageTime <= st.parTime || effPct >= 45 ? 1 : 0);
     stageStars[stageIdx] = stars;
     totalTime += stageTime;
     totalStars = stageStars.reduce((a, b) => a + (b || 0), 0);
@@ -1102,6 +1177,7 @@
     if (stageIdx >= STAGES.length - 1) {
       mode = 'victory';
       victoryScore.textContent = String(totalScore);
+      victoryBest.textContent = String(bestScore);
       victoryTime.textContent = formatTime(totalTime);
       victoryStars.textContent = `${totalStars} / ${STAGES.length * 3}`;
       hud.classList.add('hidden');
@@ -1112,9 +1188,16 @@
       mode = 'clear';
       clearTitle.textContent = `${st.name} Cleared!`;
       clearScore.textContent = String(stageScore);
-      clearTime.textContent = formatTime(stageTime);
-      clearAir.textContent = airMax === null ? '∞' : `${Math.round(Math.max(0, airRemaining))}`;
+      clearTime.textContent = `${stageTime.toFixed(1)}s`;
+      clearBestTime.textContent = `${(bestTimes[stageIdx] ?? stageTime).toFixed(1)}s`;
       clearStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      bdClear.textContent = `+${levelBase}`;
+      bdObj.textContent = `+${objScore}`;
+      bdAccPct.textContent = `${accuracyPct}%`;
+      bdAcc.textContent = `+${accuracyBonus}`;
+      bdEffPct.textContent = airMax === null ? '∞' : `${effPct}%`;
+      bdEff.textContent = `+${efficiencyBonus}`;
+      bdTime.textContent = `+${timeBonus}`;
       clearOverlay.classList.remove('hidden');
     }
     hudScore.textContent = String(totalScore);
@@ -1178,6 +1261,7 @@
         Sound.bump(impact);
         spawnBubble(cx, cy, nx * 26, -24, 2.4 + Math.random() * 2.2);
         if (impact > 95) {
+          if (mode === 'playing') hardBumps += 1;
           particles.push({
             kind: 'ring',
             x: cx,
@@ -1599,9 +1683,21 @@
       return;
     }
 
-    // Active play timer
+    // Active play countdown timer + elapsed completion time tracker
     stageTime += dt;
-    hudTime.textContent = formatTime(stageTime);
+    timeRemaining = Math.max(0, timeRemaining - dt);
+    updateTimerUI();
+    if (timeRemaining <= 5.05 && timeRemaining > 0) {
+      const secCeil = Math.ceil(timeRemaining);
+      if (secCeil < lastCountdownBeep) {
+        lastCountdownBeep = secCeil;
+        Sound.click();
+      }
+    }
+    if (timeRemaining <= 0) {
+      triggerTimeOut();
+      return;
+    }
 
     // Handle continuous buoyancy adjustments (keyboard + hold buttons)
     const kbDir = getKeyboardBuoyancyDir();
@@ -3578,6 +3674,14 @@
       return;
     }
 
+    if (mode === 'timeout' && (e.code === 'Enter' || e.code === 'KeyR')) {
+      timeoutOverlay.classList.add('hidden');
+      mode = 'playing';
+      loadStage(stageIdx, false);
+      Sound.click();
+      return;
+    }
+
     if (mode !== 'playing') return;
 
     if (e.code === 'Space') {
@@ -3721,6 +3825,13 @@
     clearOverlay.classList.add('hidden');
     totalScore = Math.max(0, totalScore - stageScore);
     totalTime = Math.max(0, totalTime - stageTime);
+    mode = 'playing';
+    loadStage(stageIdx, false);
+  });
+
+  btnTimeoutRetry.addEventListener('click', () => {
+    Sound.click();
+    timeoutOverlay.classList.add('hidden');
     mode = 'playing';
     loadStage(stageIdx, false);
   });

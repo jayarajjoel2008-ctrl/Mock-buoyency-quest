@@ -120,6 +120,54 @@ body {
   color: #ffe38e;
 }
 
+.timer-pill.low {
+  border-color: rgba(255, 209, 102, 0.72);
+  color: #ffe28c;
+}
+
+.timer-pill.critical {
+  border-color: rgba(255, 105, 85, 0.85);
+  color: #ff9c8a;
+  animation: resourcePulse 0.65s ease-in-out infinite alternate;
+}
+
+.danger-badge {
+  color: #ff9c8a;
+  background: rgba(255, 94, 77, 0.18);
+  border-color: rgba(255, 94, 77, 0.55);
+}
+
+.score-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: -6px 0 20px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.bd-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #cce8f2;
+}
+
+.bd-row em {
+  font-style: normal;
+  color: #9be8f2;
+  font-weight: 600;
+}
+
+.bd-row strong {
+  color: #ffe28c;
+  font-variant-numeric: tabular-nums;
+}
+
 .resource-track {
   display: inline-block;
   width: 58px;
