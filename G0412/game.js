@@ -56,6 +56,8 @@
   const STAGES = [
     {
       name: 'Surface Drift',
+      objective: 'Float the Amber pod into the upper current, then sink it into the dock.',
+      completion: 'Dock 1/1 Amber pod before time expires.',
       brineY: null,
       brineDensity: 1.0,
       pressureChallenge: false,
@@ -86,6 +88,8 @@
     },
     {
       name: 'Floodgate Circuit',
+      objective: 'Flip GATE A and GEYSER switches using a strict 65 air budget.',
+      completion: 'Unlock the gate and dock 1/1 Coral pod.',
       brineY: null,
       brineDensity: 1.0,
       pressureChallenge: false,
@@ -124,6 +128,8 @@
     },
     {
       name: 'Twin Ballast',
+      objective: 'Guide Cobalt (high) and Coral (low) pods into their matching docks.',
+      completion: 'Dock both 2/2 pods before time runs out.',
       brineY: null,
       brineDensity: 1.0,
       pressureChallenge: false,
@@ -159,6 +165,8 @@
     },
     {
       name: 'Abyssal Pressure',
+      objective: 'Cross 3 depth zones and dive through the high-pressure brine trench.',
+      completion: 'Dock 1/1 Pearl pod before hull stress peaks.',
       brineY: 470,
       brineDensity: 1.42,
       pressureChallenge: true,
@@ -195,6 +203,8 @@
     },
     {
       name: 'Moving Locks',
+      objective: 'Time your rises through sliding bridge platforms and the lock gate.',
+      completion: 'Dock 1/1 Cobalt pod in the upper bay.',
       brineY: null,
       brineDensity: 1.0,
       pressureChallenge: false,
@@ -230,6 +240,8 @@
     },
     {
       name: 'Reef Relay',
+      objective: 'Use Coral to unlock Amber’s gate and Amber to trigger the lift vent.',
+      completion: 'Dock both 2/2 pods before air or time runs out.',
       brineY: null,
       brineDensity: 1.0,
       pressureChallenge: false,
@@ -273,6 +285,8 @@
     },
     {
       name: 'Sovereign Trench',
+      objective: 'Master switches, pressure zones, moving platforms & currents together.',
+      completion: 'Dock all 3/3 pods inside the harbor bays.',
       brineY: 495,
       brineDensity: 1.40,
       pressureChallenge: true,
@@ -408,9 +422,12 @@
   const hud = document.getElementById('hud');
   const controlPanel = document.getElementById('controlPanel');
   const titleOverlay = document.getElementById('titleOverlay');
+  const levelSelectOverlay = document.getElementById('levelSelectOverlay');
+  const pauseOverlay = document.getElementById('pauseOverlay');
   const clearOverlay = document.getElementById('clearOverlay');
   const loseOverlay = document.getElementById('loseOverlay');
   const victoryOverlay = document.getElementById('victoryOverlay');
+  const levelGrid = document.getElementById('levelGrid');
 
   const hudStage = document.getElementById('hudStage');
   const hudStageName = document.getElementById('hudStageName');
@@ -439,13 +456,30 @@
   const btnVectors = document.getElementById('btnVectors');
   const btnMute = document.getElementById('btnMute');
   const muteIcon = document.getElementById('muteIcon');
+  const btnPause = document.getElementById('btnPause');
   const btnReset = document.getElementById('btnReset');
   const btnRestartGame = document.getElementById('btnRestartGame');
+  const btnHudLevels = document.getElementById('btnHudLevels');
 
   const startBtn = document.getElementById('startBtn');
+  const btnOpenLevels = document.getElementById('btnOpenLevels');
+  const btnLevelsBack = document.getElementById('btnLevelsBack');
+  const pauseTitle = document.getElementById('pauseTitle');
+  const pauseObjective = document.getElementById('pauseObjective');
+  const pauseCompletion = document.getElementById('pauseCompletion');
+  const pauseScore = document.getElementById('pauseScore');
+  const pauseTime = document.getElementById('pauseTime');
+  const pauseAir = document.getElementById('pauseAir');
+  const btnResume = document.getElementById('btnResume');
+  const btnPauseRetry = document.getElementById('btnPauseRetry');
+  const btnPauseLevels = document.getElementById('btnPauseLevels');
+  const btnPauseMenu = document.getElementById('btnPauseMenu');
   const btnReplayStage = document.getElementById('btnReplayStage');
+  const btnClearLevels = document.getElementById('btnClearLevels');
   const btnClearRestart = document.getElementById('btnClearRestart');
   const btnNextStage = document.getElementById('btnNextStage');
+  const btnVictoryMenu = document.getElementById('btnVictoryMenu');
+  const btnVictoryLevels = document.getElementById('btnVictoryLevels');
   const btnPlayAgain = document.getElementById('btnPlayAgain');
 
   const clearTitle = document.getElementById('clearTitle');
@@ -469,6 +503,7 @@
   const loseScore = document.getElementById('loseScore');
   const btnLoseRetry = document.getElementById('btnLoseRetry');
   const btnLoseRestart = document.getElementById('btnLoseRestart');
+  const btnLoseMenu = document.getElementById('btnLoseMenu');
   const victoryScore = document.getElementById('victoryScore');
   const victoryBest = document.getElementById('victoryBest');
   const victoryTime = document.getElementById('victoryTime');
@@ -995,6 +1030,8 @@
         type: p.type,
         x: p.x,
         y: p.y,
+        spawnX: p.x,
+        spawnY: p.y,
         vx: 0,
         vy: 0,
         prevVx: 0,
@@ -1192,6 +1229,110 @@
     updatePodSelectorUI();
   }
 
+  let levelsReturnMode = 'title';
+
+  function hideAllOverlays() {
+    titleOverlay.classList.add('hidden');
+    levelSelectOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    clearOverlay.classList.add('hidden');
+    loseOverlay.classList.add('hidden');
+    victoryOverlay.classList.add('hidden');
+  }
+
+  function renderLevelGrid() {
+    if (!levelGrid) return;
+    levelGrid.innerHTML = '';
+    STAGES.forEach((st, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'level-card' + (idx === stageIdx && mode !== 'title' ? ' current' : '');
+      const stars = stageStars[idx] || 0;
+      const starText = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      const best = typeof bestTimes[idx] === 'number' ? `${bestTimes[idx].toFixed(1)}s` : '--';
+      const airText = st.airLimit === null ? '∞ Air' : `${st.airLimit} Air`;
+      btn.innerHTML = `
+        <div class="level-card-top">
+          <span>LEVEL ${idx + 1}</span>
+          <span class="level-card-stars">${starText}</span>
+        </div>
+        <div class="level-card-title">${st.name}</div>
+        <div class="level-card-obj">${st.objective}</div>
+        <div class="level-card-meta">
+          <span>⏱ ${st.timeLimit}s</span>
+          <span>•</span>
+          <span>${airText}</span>
+          <span>•</span>
+          <span>Best: ${best}</span>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        Sound.unlock();
+        Sound.click();
+        hideAllOverlays();
+        mode = 'playing';
+        hud.classList.remove('hidden');
+        controlPanel.classList.remove('hidden');
+        resize();
+        loadStage(idx, true);
+      });
+      levelGrid.appendChild(btn);
+    });
+  }
+
+  function openLevelSelect(fromMode) {
+    Sound.unlock();
+    Sound.click();
+    levelsReturnMode = fromMode || mode;
+    if (mode === 'playing') {
+      mode = 'paused';
+      holdDir = 0;
+      keys.clear();
+    }
+    hideAllOverlays();
+    renderLevelGrid();
+    levelSelectOverlay.classList.remove('hidden');
+  }
+
+  function openMainMenu() {
+    Sound.click();
+    holdDir = 0;
+    keys.clear();
+    mode = 'title';
+    hideAllOverlays();
+    hud.classList.add('hidden');
+    controlPanel.classList.add('hidden');
+    resize();
+    loadStage(0, false);
+    titleOverlay.classList.remove('hidden');
+  }
+
+  function pauseGame() {
+    if (mode !== 'playing') return;
+    Sound.click();
+    mode = 'paused';
+    holdDir = 0;
+    keys.clear();
+    btnFloat.classList.remove('held');
+    btnSink.classList.remove('held');
+    const st = STAGES[stageIdx];
+    pauseTitle.textContent = `Level ${stageIdx + 1} · ${st.name}`;
+    pauseObjective.textContent = st.objective;
+    pauseCompletion.textContent = st.completion;
+    pauseScore.textContent = String(totalScore + stageScore);
+    pauseTime.textContent = formatTime(timeRemaining);
+    pauseAir.textContent = airMax === null ? '∞' : `${Math.round(Math.max(0, airRemaining))}`;
+    pauseOverlay.classList.remove('hidden');
+  }
+
+  function resumeGame() {
+    if (mode !== 'paused') return;
+    Sound.click();
+    pauseOverlay.classList.add('hidden');
+    mode = 'playing';
+    lastFrameTime = performance.now();
+  }
+
   // ---- Screen / Mode Transitions ----
   function startGame() {
     Sound.unlock();
@@ -1202,10 +1343,7 @@
     stageScore = 0;
     totalStars = 0;
     stageStars = [];
-    titleOverlay.classList.add('hidden');
-    clearOverlay.classList.add('hidden');
-    loseOverlay.classList.add('hidden');
-    victoryOverlay.classList.add('hidden');
+    hideAllOverlays();
     hud.classList.remove('hidden');
     controlPanel.classList.remove('hidden');
     resize();
@@ -2953,6 +3091,27 @@
   }
 
   function drawDocks() {
+    // Draw subtle START spawn position beacon pads behind each pod's initial location
+    if (mode === 'playing' || mode === 'paused') {
+      for (const p of pods) {
+        const meta = POD_TYPES[p.type];
+        ctx.save();
+        ctx.strokeStyle = `${meta.shell}66`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(p.spawnX, p.spawnY, p.r + 4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(218, 248, 255, 0.72)';
+        ctx.font = '800 8.5px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('START', p.spawnX, p.spawnY + p.r + 14);
+        ctx.restore();
+      }
+    }
+
     for (const d of docks) {
       const meta = POD_TYPES[d.type];
       const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.6 + d.pulse);
@@ -2979,11 +3138,11 @@
 
       // Subtle inner label
       ctx.fillStyle = locked ? '#ffffff' : meta.rim;
-      ctx.font = '800 10.5px "Segoe UI", system-ui, sans-serif';
+      ctx.font = '800 10px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       if (!locked) {
-        ctx.fillText('DOCK', d.x, d.y - 48);
+        ctx.fillText('FINISH · DOCK', d.x, d.y - 48);
       } else {
         ctx.fillText('✓ LOCKED', d.x, d.y - 49);
       }
@@ -3814,6 +3973,16 @@
       return;
     }
 
+    if ((e.code === 'KeyP' || e.code === 'Escape') && mode === 'playing') {
+      pauseGame();
+      return;
+    }
+
+    if ((e.code === 'KeyP' || e.code === 'Escape') && mode === 'paused') {
+      resumeGame();
+      return;
+    }
+
     if (mode !== 'playing') return;
 
     if (e.code === 'Space') {
@@ -3944,18 +4113,49 @@
 
   btnVectors.addEventListener('click', toggleVectors);
   btnMute.addEventListener('click', toggleMute);
+  btnPause.addEventListener('click', () => {
+    if (mode === 'playing') pauseGame();
+    else if (mode === 'paused') resumeGame();
+  });
   btnReset.addEventListener('click', () => {
     Sound.unlock();
     Sound.click();
-    loseOverlay.classList.add('hidden');
-    clearOverlay.classList.add('hidden');
+    hideAllOverlays();
     mode = 'playing';
     loadStage(stageIdx, false);
   });
 
   btnRestartGame.addEventListener('click', startGame);
+  btnHudLevels.addEventListener('click', () => openLevelSelect('playing'));
 
   startBtn.addEventListener('click', startGame);
+  btnOpenLevels.addEventListener('click', () => openLevelSelect('title'));
+  btnLevelsBack.addEventListener('click', () => {
+    Sound.click();
+    levelSelectOverlay.classList.add('hidden');
+    if (levelsReturnMode === 'title') {
+      titleOverlay.classList.remove('hidden');
+    } else if (levelsReturnMode === 'clear') {
+      clearOverlay.classList.remove('hidden');
+    } else if (levelsReturnMode === 'victory') {
+      victoryOverlay.classList.remove('hidden');
+    } else if (levelsReturnMode === 'paused') {
+      pauseOverlay.classList.remove('hidden');
+    } else {
+      mode = 'playing';
+      lastFrameTime = performance.now();
+    }
+  });
+
+  btnResume.addEventListener('click', resumeGame);
+  btnPauseRetry.addEventListener('click', () => {
+    Sound.click();
+    hideAllOverlays();
+    mode = 'playing';
+    loadStage(stageIdx, false);
+  });
+  btnPauseLevels.addEventListener('click', () => openLevelSelect('paused'));
+  btnPauseMenu.addEventListener('click', openMainMenu);
 
   btnReplayStage.addEventListener('click', () => {
     Sound.click();
@@ -3966,6 +4166,7 @@
     loadStage(stageIdx, false);
   });
 
+  btnClearLevels.addEventListener('click', () => openLevelSelect('clear'));
   btnClearRestart.addEventListener('click', startGame);
 
   btnLoseRetry.addEventListener('click', () => {
@@ -3976,6 +4177,7 @@
   });
 
   btnLoseRestart.addEventListener('click', startGame);
+  btnLoseMenu.addEventListener('click', openMainMenu);
 
   btnNextStage.addEventListener('click', () => {
     Sound.click();
@@ -3984,6 +4186,8 @@
     loadStage(stageIdx + 1, true);
   });
 
+  btnVictoryMenu.addEventListener('click', openMainMenu);
+  btnVictoryLevels.addEventListener('click', () => openLevelSelect('victory'));
   btnPlayAgain.addEventListener('click', startGame);
 
   // ---- Boot & Single requestAnimationFrame Loop ----

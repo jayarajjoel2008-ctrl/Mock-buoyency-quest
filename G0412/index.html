@@ -57,11 +57,17 @@
         <button id="btnMute" class="icon-btn" type="button" title="Toggle sound (M)">
           <span id="muteIcon" aria-hidden="true">🔊</span>
         </button>
+        <button id="btnPause" class="icon-btn" type="button" title="Pause game (P or Esc)">
+          <span aria-hidden="true">⏸</span> Pause
+        </button>
         <button id="btnReset" class="icon-btn" type="button" title="Retry current level (R)">
           <span aria-hidden="true">↺</span> Retry
         </button>
         <button id="btnRestartGame" class="icon-btn" type="button" title="Restart campaign from Level 1">
           <span aria-hidden="true">⟲</span> Restart
+        </button>
+        <button id="btnHudLevels" class="icon-btn" type="button" title="Choose level">
+          <span aria-hidden="true">⊞</span> Levels
         </button>
       </div>
     </header>
@@ -143,11 +149,60 @@
           </div>
         </div>
 
-        <button id="startBtn" class="primary-btn" type="button">
-          <span class="play-icon" aria-hidden="true">▶</span> Start Game
-        </button>
+        <div class="btn-row">
+          <button id="startBtn" class="primary-btn" type="button">
+            <span class="play-icon" aria-hidden="true">▶</span> Start Game
+          </button>
+          <button id="btnOpenLevels" class="secondary-btn" type="button">
+            <span aria-hidden="true">⊞</span> Select Level
+          </button>
+        </div>
 
-        <div class="mini-tip">Scroll wheel or drag slider · Hold ↑ / ↓ · Click any pod to control</div>
+        <div class="mini-tip">Scroll wheel or drag slider · Hold W/S or ↑/↓ · P to Pause · Click any pod</div>
+      </div>
+    </div>
+
+    <!-- Level Selection Overlay -->
+    <div id="levelSelectOverlay" class="overlay hidden">
+      <div class="overlay-card wide-card">
+        <div class="badge">SELECT LEVEL · 7 STAGES</div>
+        <h2>Choose Your Mission</h2>
+        <div id="levelGrid" class="level-grid"></div>
+        <div class="btn-row">
+          <button id="btnLevelsBack" class="secondary-btn" type="button">← Back</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="overlay-card compact-card">
+        <div class="badge">PAUSED</div>
+        <h2 id="pauseTitle">Level 1 · Surface Drift</h2>
+        <div class="mission-box">
+          <div class="mission-row"><span class="m-label">OBJECTIVE</span><span id="pauseObjective">Guide Amber pod into the dock.</span></div>
+          <div class="mission-row"><span class="m-label">CLEAR WHEN</span><span id="pauseCompletion">All pods locked before time ends.</span></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-box">
+            <span class="stat-label">Score</span>
+            <strong id="pauseScore">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Time Left</span>
+            <strong id="pauseTime">01:15</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Air Left</span>
+            <strong id="pauseAir">∞</strong>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btnResume" class="primary-btn" type="button">▶ Resume</button>
+          <button id="btnPauseRetry" class="secondary-btn" type="button">↺ Retry</button>
+          <button id="btnPauseLevels" class="secondary-btn" type="button">⊞ Levels</button>
+          <button id="btnPauseMenu" class="secondary-btn" type="button">⌂ Menu</button>
+        </div>
       </div>
     </div>
 
@@ -183,6 +238,7 @@
         </div>
         <div class="btn-row">
           <button id="btnReplayStage" class="secondary-btn" type="button">↺ Replay</button>
+          <button id="btnClearLevels" class="secondary-btn" type="button">⊞ Levels</button>
           <button id="btnClearRestart" class="secondary-btn" type="button">⟲ Restart</button>
           <button id="btnNextStage" class="primary-btn" type="button">Next Stage →</button>
         </div>
@@ -214,7 +270,8 @@
           </div>
         </div>
         <div class="btn-row">
-          <button id="btnLoseRestart" class="secondary-btn" type="button">⟲ Restart Game</button>
+          <button id="btnLoseMenu" class="secondary-btn" type="button">⌂ Menu</button>
+          <button id="btnLoseRestart" class="secondary-btn" type="button">⟲ Restart</button>
           <button id="btnLoseRetry" class="primary-btn" type="button">↺ Retry Level</button>
         </div>
       </div>
@@ -244,7 +301,11 @@
             <strong id="victoryStars">21 / 21</strong>
           </div>
         </div>
-        <button id="btnPlayAgain" class="primary-btn" type="button">▶ Play Again</button>
+        <div class="btn-row">
+          <button id="btnVictoryMenu" class="secondary-btn" type="button">⌂ Menu</button>
+          <button id="btnVictoryLevels" class="secondary-btn" type="button">⊞ Levels</button>
+          <button id="btnPlayAgain" class="primary-btn" type="button">▶ Play Again</button>
+        </div>
       </div>
     </div>
   </div>
